@@ -50,8 +50,9 @@ export class Document extends EventEmitter {
     try {
       const out = fn();
       this.undoStack.push({ label, state: before });
-      if (this.undoStack.length > 200) this.undoStack.shift();
+      if (this.undoStack.length > (this.tx ? 2000 : 200)) { this.undoStack.shift(); if (this.tx) this.tx.mark = Math.max(0, this.tx.mark - 1); }
       this.redoStack = [];
+      if (this.tx) this.tx.redoMark = 0;
       const result = this.regenerate();
       this.emit('activity', { label, source, time: Date.now() });
       return { out, result };
@@ -72,7 +73,7 @@ export class Document extends EventEmitter {
   // o documento volta exatamente ao estado anterior.
   beginTransaction(label) {
     if (this.tx) this.commitTransaction();
-    this.tx = { label, mark: this.undoStack.length, state: this.snapshot() };
+    this.tx = { label, mark: this.undoStack.length, redoMark: this.redoStack.length, state: this.snapshot() };
     return true;
   }
 
@@ -101,6 +102,9 @@ export class Document extends EventEmitter {
   }
 
   undo() {
+    // dentro de um comando (esboço, painel) só se desfaz o que foi feito nele; voltar além
+    // disso deixaria a interface com uma cópia do documento que não existe mais
+    if (this.tx && this.undoStack.length <= this.tx.mark) throw new Error('Conclua ou cancele o comando atual antes de desfazer etapas anteriores');
     const u = this.undoStack.pop();
     if (!u) throw new Error('Nada para desfazer');
     this.redoStack.push({ label: u.label, state: this.snapshot() });
@@ -111,6 +115,7 @@ export class Document extends EventEmitter {
   }
 
   redo() {
+    if (this.tx && this.redoStack.length <= this.tx.redoMark) throw new Error('Conclua ou cancele o comando atual antes de refazer');
     const r = this.redoStack.pop();
     if (!r) throw new Error('Nada para refazer');
     this.undoStack.push({ label: r.label, state: this.snapshot() });

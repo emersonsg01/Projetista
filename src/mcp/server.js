@@ -156,6 +156,29 @@ ${hubUrl ? `O usuário acompanha tudo ao vivo em ${hubUrl}.` : ''}`,
     title: z.string().optional(), file: z.string().optional(),
   }, async (a) => text(await studio.run('drawing', a)));
 
+  tool('import_file', 'Importa um arquivo de outro programa no documento: STEP/IGES/BREP/FCStd (FreeCAD) viram corpos B-rep exatos (IGES usa o FreeCAD instalado); DXF/SVG viram esboços editáveis no plano XY; .scad (OpenSCAD) vira recurso paramétrico com as variáveis do script; STL/OBJ/3MF/PLY/OFF/GLB viram sólidos. Arquivo .projetista é aberto.', {
+    file: z.string().describe('Caminho do arquivo (absoluto ou relativo à pasta de projetos)'),
+    newDocument: z.boolean().optional().describe('Importa num documento novo'),
+    plane: z.enum(['XY', 'XZ', 'YZ']).optional().describe('Plano do esboço para DXF/SVG'),
+  }, async (a) => text(await studio.run('import_file', a, 'claude')));
+
+  tool('motion_study', 'Estudo de movimento: varia articulações (features "joint": revolute/slider/cylindrical/rigid, com body, parent, ref de face ou axis/origin, angle, distance, min, max) entre dois valores e retorna as interferências entre corpos nas posições verificadas (colisões só em parte do percurso e interferências permanentes).', {
+    drivers: z.array(z.object({ joint: z.string(), from: z.union([z.number(), z.string()]), to: z.union([z.number(), z.string()]) })).describe('Articulações a mover (graus para rotação, mm para deslizante)'),
+    steps: z.number().optional(), checks: z.number().optional().describe('Quantas posições verificar quanto a colisões (padrão 24)'),
+  }, async (a) => {
+    const r = await studio.run('motion_study', { ...a, interference: true }, 'claude');
+    return text({ steps: r.steps, bodies: r.bodies, persistent: r.persistent, collisions: r.collisions.filter((c) => !c.persistent).map(({ t, a: x, b, volume }) => ({ t: +t.toFixed(3), a: x, b, volume })) });
+  }, { readOnlyHint: true });
+
+  tool('stress_study', 'Análise de tensão linear-elástica (elementos finitos de voxel, multithread) de um corpo: faces fixas, forças (N) ou pressão (MPa) em faces, peso próprio opcional. Usa E, ν e escoamento do material do corpo. Retorna tensão de von Mises máxima, deslocamento máximo, fator de segurança e reações. Índices de face: use measure/analyze ou get_state.', {
+    body: z.string(), fixed: z.array(z.number()).describe('Índices das faces engastadas'),
+    loads: z.array(z.object({ faces: z.array(z.number()), force: z.array(z.number()).length(3).optional(), pressure: z.number().optional() })).optional(),
+    gravity: z.boolean().optional(), quality: z.enum(['draft', 'normal', 'fine', 'ultra']).optional(),
+  }, async (a) => {
+    const r = await studio.run('stress_study', a, 'claude');
+    return text({ material: r.material, maxVonMises_MPa: +r.maxVonMises.toFixed(3), peakVonMises_MPa: +r.peakVonMises.toFixed(3), maxDisplacement_mm: +r.maxDisplacement.toFixed(5), safetyFactor: r.safetyFactor && +r.safetyFactor.toFixed(3), yield_MPa: r.yield, reaction_N: r.reaction.map((v) => +v.toFixed(3)), applied_N: r.applied.map((v) => +v.toFixed(3)), elements: r.elements, iterations: r.iterations, warnings: r.warnings });
+  }, { readOnlyHint: true });
+
   tool('catalog', 'Lista tipos de feature, materiais (densidade/preço) e roscas ISO disponíveis.', {}, async () => text(await studio.run('catalog')), { readOnlyHint: true });
 
   tool('open_viewer', 'Retorna o endereço da interface web 3D ao vivo para o usuário abrir no navegador.', {}, async () =>

@@ -143,6 +143,8 @@ Mudou de ideia? Altere `L` no diálogo de Parâmetros: tudo regenera, incluindo 
 | **Ponto** | Ponto solto (referência para cotas e furos) |
 | **Construção** | Alterna geometria de construção (tracejada, não forma perfil). Também converte a seleção |
 | **Excluir** (Delete) | Exclui a geometria selecionada, as restrições ligadas a ela e os pontos órfãos |
+| **Borracha** (B) | Como a do SketchUp: clique numa linha, círculo ou arco para apagar, ou mantenha o botão pressionado e passe por cima de vários (ficam vermelhos) — soltar apaga todos |
+| **Aparar** (X) | Clique no trecho a remover: a linha, o círculo ou o arco é cortado até as interseções mais próximas. Os pontos de corte ficam presos à geometria que cortou (o esboço continua paramétrico). Um trecho sem interseções é apagado inteiro |
 
 **Medidas digitadas.** Depois do primeiro clique de **Linha**, **Retângulo**, **Retângulo pelo centro**,
 **Círculo** ou **Polígono**, a medida atual aparece junto do cursor (por exemplo `80 mm × 40 mm`). Digite um
@@ -163,6 +165,11 @@ sozinha e aparece o símbolo **H** ou **V**.
 
 **Seleção e arraste.** Clique numa geometria para selecioná-la (Ctrl ou Shift adiciona). Arraste um ponto
 para ver o que ainda está livre: o solver recalcula ao soltar.
+
+**Desfazer no esboço.** Dentro do esboço, **Ctrl+Z** desfaz o último traço, cota, restrição, apagamento ou
+arraste, um de cada vez, e **Ctrl+Y** (ou Ctrl+Shift+Z) refaz. O histórico vale enquanto o esboço está
+aberto; ao concluir, o esboço inteiro vira uma única etapa no histórico do documento. **Cancelar esboço**
+descarta tudo o que foi feito na sessão.
 
 ### Cotas
 
@@ -306,6 +313,46 @@ Todas as medidas são calculadas na **geometria exata** (B-rep), não na malha d
 | **Verificar impressão 3D** | Balanços acima do ângulo máximo, paredes finas (offset exato), número de camadas, tempo e filamento estimados |
 | **Lista de materiais** | Itens, materiais, massa, dimensões e custo, com totais |
 
+### Montagem e simulação
+
+**Articulação** (aba Simulação ou Modelo 3D › Montagem) liga um corpo a outro corpo ou ao chão:
+
+| Tipo | Movimento | Eixo |
+|---|---|---|
+| **Rotação** | gira em torno do eixo | clique na face cilíndrica do pino ou do furo (eixo do cilindro) ou numa face plana (normal) |
+| **Deslizante** | anda ao longo do eixo | idem |
+| **Cilíndrica** | gira e desliza | idem |
+| **Rígida** | acompanha o corpo pai | — |
+
+O **Ângulo** e a **Distância** são cotas paramétricas (aceitam parâmetros) e podem ter **limites**. Peças presas
+a uma peça que se move acompanham o movimento (encadeie: base → braço → garra). Use uma articulação por corpo.
+
+**Estudo de movimento** anima as articulações marcadas entre os valores **De** e **Até**, com duração, ida e
+volta e repetição. Com **Verificar colisões**, cada posição é testada na geometria exata: as colisões aparecem
+como marcas vermelhas na linha do tempo e as peças envolvidas ficam vermelhas na tela. Sobreposições que
+existem em todas as posições (um pino sem furo, por exemplo) são mostradas à parte como **interferência
+fixa**. **Fixar esta posição** grava o valor atual nas articulações.
+
+**Análise de tensão** (elementos finitos) estima como a peça se comporta sob carga:
+
+1. Escolha o **corpo**: o material dele define E, ν e a tensão de escoamento (**Propriedades físicas** muda o
+   material).
+2. **Apoios:** clique nas faces fixas (engastadas).
+3. **Cargas:** clique nas faces carregadas e informe a **força total** (Fx, Fy, Fz em N) ou a **pressão**
+   (MPa = N/mm², empurra a face para dentro). Pode incluir o **peso próprio**.
+4. **Malha:** Rápida (~8 mil elementos), Normal (~25 mil), Fina (~70 mil) ou Muito fina (~150 mil).
+
+O resultado mostra o mapa de cores da **tensão de von Mises** (ou do **deslocamento**), a tensão máxima, o
+deslocamento máximo, o **fator de segurança** (escoamento ÷ tensão: abaixo de 1 a peça escoa ou quebra; entre
+1 e 2 a margem é pequena) e a reação nos apoios, que deve igualar a carga. **Deformação exagerada** mostra a
+forma deformada. O cálculo usa todos os núcleos do processador; a malha Normal leva poucos segundos.
+
+É uma análise **linear-elástica** com malha de voxels (hexaedros com modos incompatíveis, rigidez ponderada
+pela fração de material em cada voxel). Em vigas de teste, a deflexão fica a menos de 10% da teoria. Cantos
+vivos e apoios pontuais concentram tensão (o valor cresce ao refinar a malha), e paredes mais finas que dois
+voxels pedem a malha Fina. Use para comparar versões e achar pontos críticos; para certificação, valide com
+um software de simulação dedicado.
+
 ## 10. Desenho técnico
 
 **Anotar › Desenho técnico** gera uma folha A3 ou A4:
@@ -321,15 +368,39 @@ Escolha **1º diedro (ABNT/ISO)** ou **3º diedro (ANSI)**. Use a roda do mouse 
 
 ## 11. Importar e exportar
 
-| Formato | Importar | Exportar | Observações |
+**Arquivo › Importar…** (Ctrl+I), o botão **Importar** da aba Gerenciar ou simplesmente **arrastar o arquivo
+para a janela**. **Abrir** (Ctrl+O) também aceita todos os formatos: um projeto `.projetista` é aberto, e os
+outros formatos são importados num documento novo (o arquivo original nunca é alterado).
+
+| Formato | Importar como | Exportar | Observações |
 |---|---|---|---|
-| **STEP** (.step/.stp) | ✔ (exato) | ✔ (exato) | Para outros CADs (SolidWorks, Inventor, Fusion, FreeCAD) e CAM |
-| **STL** | ✔ (convertido em sólido, até 60 mil triângulos) | ✔ | Impressão 3D |
-| **OBJ** | ✔ | ✔ | — |
-| **3MF** | — | ✔ (com cores e materiais) | Impressão 3D (Orca, Bambu, Prusa) |
-| **GLB** | — | ✔ | Web, AR, Blender |
-| **SVG** | — | ✔ (desenho técnico) | — |
-| **.projetista** | ✔ | ✔ | Documento nativo (JSON com parâmetros, linha do tempo e versões) |
+| **STEP** (.step/.stp) | corpo exato | ✔ (exato) | Para outros CADs (SolidWorks, Inventor, Fusion, FreeCAD) e CAM |
+| **IGES** (.igs/.iges) | corpo exato | — | Convertido pelo **FreeCAD instalado** no computador (detectado sozinho); as superfícies são costuradas num sólido. A conversão fica guardada em `importados`, então o documento abre sem o FreeCAD |
+| **FreeCAD** (.FCStd) | um corpo por objeto visível, com o rótulo do FreeCAD | — | Lido direto do arquivo. Projetos sem as formas gravadas são convertidos pelo FreeCAD instalado |
+| **BREP** (.brep/.brp) | corpo exato | — | Formato nativo do OpenCascade |
+| **DXF** | esboço editável | — | Linhas, arcos, círculos, polilinhas (com arcos), elipses, splines e blocos. Unidades do arquivo convertidas para mm. Contornos fechados viram perfis prontos para extrudar |
+| **SVG** | esboço editável | ✔ (desenho técnico) | Caminhos, retângulos, círculos, elipses e polígonos, com as transformações dos grupos. `width="…mm"` define a escala; sem unidade, 96 dpi |
+| **OpenSCAD** (.scad) | recurso paramétrico | — | Ver abaixo |
+| **STL**, **OBJ**, **3MF**, **PLY**, **OFF**, **GLB** | corpo (malha costurada) | STL, OBJ, 3MF, GLB | Até 60 mil triângulos; faces coplanares são unidas. GLB é convertido de metros/Y-para-cima para mm/Z-para-cima |
+| **.projetista** | documento | ✔ | Documento nativo (JSON com parâmetros, linha do tempo e versões) |
+
+Formatos proprietários (.sldprt, .ipt, .f3d) não podem ser lidos diretamente: exporte-os como STEP no programa
+de origem.
+
+### OpenSCAD
+
+O Projetista interpreta a linguagem do OpenSCAD e gera a peça com o **kernel B-rep exato**: cilindros, esferas e
+furos saem perfeitos (não facetados), prontos para filetes, desenho técnico e STEP.
+
+- Suportado: variáveis, `module`, `function`, `for`, `if`, `let`, listas por compreensão, `include`/`use`,
+  `cube`, `sphere`, `cylinder` (inclusive cones), `polyhedron`, `square`, `circle`, `polygon`, `translate`,
+  `rotate`, `scale`, `mirror`, `multmatrix`, `resize`, `color`, `union`, `difference`, `intersection`, `hull`,
+  `linear_extrude` (com `twist` e `scale`), `rotate_extrude`, `offset`, `children()` e `import()` de malhas.
+- `$fn` de 3 a 16 gera polígonos de propósito (porcas sextavadas com `$fn=6`); acima disso o círculo é exato.
+- Escala não uniforme e `hull()` 3D são aproximados por facetas (aviso no recurso). `minkowski()`, `text()`,
+  `projection()` e `surface()` não são suportados.
+- As **variáveis numéricas do script** aparecem no painel do recurso (duplo clique em **OpenSCAD1**): mude os
+  valores ou ligue-os a parâmetros do documento (`largura = L*2`) e a peça é recalculada.
 
 ### Exportar (Ctrl+E)
 
@@ -419,9 +490,9 @@ Referência completa das ferramentas: [referencia-mcp.md](referencia-mcp.md).
 
 | Contexto | Teclas |
 |---|---|
-| Geral | Ctrl+N novo · Ctrl+O abrir · Ctrl+S salvar · Ctrl+E exportar · Ctrl+Z desfazer · Ctrl+Y refazer · Ctrl+F pesquisar comandos · Ctrl+Shift+P parâmetros · Esc cancelar · Enter OK |
-| Modelo | S esboço · E extrusão · R revolução · H furo · F filete · Shift+K chanfro · Q pressionar/puxar · Shift+M mover corpo · J junta · M medir |
-| Esboço | L linha · C círculo · A arco · T retângulo · D cota · Delete excluir · Ctrl+Enter concluir · Esc sai da ferramenta e depois conclui |
+| Geral | Ctrl+N novo · Ctrl+O abrir · Ctrl+I importar · Ctrl+S salvar · Ctrl+E exportar · Ctrl+Z desfazer · Ctrl+Y (ou Ctrl+Shift+Z) refazer · Ctrl+F pesquisar comandos · Ctrl+Shift+P parâmetros · Esc cancelar · Enter OK |
+| Modelo | S esboço · E extrusão · R revolução · H furo · F filete · Shift+K chanfro · Q pressionar/puxar · Shift+M mover corpo · J junta · M medir · Delete exclui o corpo ou recurso selecionado |
+| Esboço | L linha · C círculo · A arco · T retângulo · D cota · B borracha · X aparar · Ctrl+Z/Ctrl+Y desfaz/refaz traços · Delete excluir · Ctrl+Enter concluir · Esc sai da ferramenta e depois conclui |
 | Vista | Home zoom tudo · F2 pan · F3 zoom · F4 órbita · F5 vista anterior · F6 vista inicial |
 | App desktop | F12 ferramentas de desenvolvedor · Ctrl+Shift+R recarregar a interface |
 
@@ -438,4 +509,7 @@ Referência completa das ferramentas: [referencia-mcp.md](referencia-mcp.md).
 | Porta 7777 ocupada | Outro programa usa a porta. Feche-o, ou defina a variável `PROJETISTA_PORT` |
 | A GPU dedicada não é usada | Abra as ferramentas (F12), digite `chrome://gpu` na barra do DevTools, ou confira **Recursos do sistema**. Atualize o driver da placa |
 | A exportação mostra um erro em vermelho | Leia a causa no diálogo. "Arquivo aberto em outro programa": feche o arquivo no fatiador ou visualizador e exporte de novo. "Sem permissão": escolha outra pasta |
+| Ctrl+Z não volta além do comando aberto | Dentro de um comando (painel ou esboço) o Ctrl+Z desfaz só o que foi feito nele; num painel, ele cancela o comando. Conclua ou cancele e use Ctrl+Z de novo |
+| "precisa do FreeCAD instalado" ao importar IGES | Instale o FreeCAD (gratuito) ou exporte o arquivo como STEP no programa de origem |
+| Análise de tensão: "faces fixas não tocam a malha" | A face é menor que um voxel. Use a malha Fina ou escolha uma face maior |
 | O Claude não vê o app | Confira se o caminho no JSON de configuração é o da instalação e se `ELECTRON_RUN_AS_NODE` está definido como `"1"` |

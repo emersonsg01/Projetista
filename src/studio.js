@@ -4,9 +4,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import os from 'node:os';
+import { Worker } from 'node:worker_threads';
 import { fileURLToPath } from 'node:url';
 import { applyMat } from './core/kernel.js';
-import { initOCC, writeSTEP, OC } from './occ/occ.js';
+import { initOCC, writeSTEP, OC, tessellate } from './occ/occ.js';
 import { KernelPool } from './parallel/pool.js';
 import { resources } from './parallel/resources.js';
 import { summarizeFaces, summarizeEdges } from './occ/select.js';
@@ -15,6 +17,9 @@ import { FEATURES, ISO_THREADS } from './core/features.js';
 import { MATERIALS } from './core/materials.js';
 import { massProperties, interference, clearance, section, printCheck, faceInfo, measureFaces } from './core/analysis.js';
 import { toSTL, toOBJ, to3MF, toGLB, setExportQuality } from './core/io.js';
+import { IMPORT_FORMATS, dxfToSketch, svgToSketch, readFCStd, convertWithFreeCAD, findFreeCAD } from './core/importers.js';
+import { scadVariables } from './core/scad.js';
+import { motionStudy } from './core/motion.js';
 import { renderView, renderSheet } from './render/raster.js';
 import { technicalDrawing } from './render/drawing.js';
 const CLI = fileURLToPath(new URL('./cli.js', import.meta.url));
@@ -66,6 +71,7 @@ export class Studio {
       state: () => ({
         name: d.name, parameters: d.paramTable().values(), parameterDefs: d.parameters, features: d.features, status: d.status,
         rollback: d.rollback, summary: d.summary(), configurations: d.configurations, activeConfiguration: d.activeConfiguration,
+        materialProps: Object.fromEntries(Object.entries(MATERIALS).map(([k, v]) => [k, { E: v.E, nu: v.nu, yield: v.yield, density: v.density }])),
         versions: d.versions.map(({ id, label, time }) => ({ id, label, time })), canUndo: d.undoStack.length > 0, canRedo: d.redoStack.length > 0,
         undoLabel: d.undoStack.at(-1)?.label || null, redoLabel: d.redoStack.at(-1)?.label || null,
         tx: d.tx ? d.tx.label : null, sketches: [...d.sketches.keys()], defaultMaterial: d.defaultMaterial, materials: Object.keys(MATERIALS),
@@ -110,6 +116,10 @@ export class Studio {
       set_default_material: ({ material }) => d.mutate('Material padrão', () => { if (!MATERIALS[material]) throw new Error('Material desconhecido'); d.defaultMaterial = material; }, source),
       save: ({ file }) => ({ file: d.saveFile(resolveFile(file || `${slug(d.name)}.projetista.json`)) }),
       open: ({ file }) => d.openFile(resolveFile(file)),
+      import_file: ({ file, newDocument, plane }) => this.importFile(resolveFile(file), { newDocument, plane, source }),
+      import_formats: () => ({ ...IMPORT_FORMATS, freecad: findFreeCAD() }),
+      motion_study: (opts) => motionStudy(d, opts || {}),
+      stress_study: (opts) => this.stressStudy(opts || {}),
       list_files: () => fs.readdirSync(WORKSPACE).filter((f) => !fs.statSync(path.join(WORKSPACE, f)).isDirectory()).map((f) => { const st = fs.statSync(path.join(WORKSPACE, f)); return { file: f, path: path.join(WORKSPACE, f), bytes: st.size, modified: st.mtime.toISOString() }; }).sort((a, b) => b.modified.localeCompare(a.modified)),
       save_version: ({ label }) => ({ id: d.saveVersion(label) }),
       restore_version: ({ id }) => d.restoreVersion(id),
@@ -239,6 +249,67 @@ export class Studio {
     const r = await fn(args);
     if (r && typeof r === 'object' && 'result' in r && 'out' in r) return r.out === undefined ? r.result : { ...r.result, created: r.out };
     return r;
+  }
+
+  /**
+   * Abre/importa um arquivo de outro programa escolhendo o leitor pela extensão:
+   * B-rep exato (STEP, BREP, FCStd, IGES via FreeCAD), desenho 2D (DXF, SVG → esboço
+   * editável), código (OpenSCAD → recurso paramétrico) ou malha (STL, OBJ, 3MF, PLY, OFF, GLB).
+   */
+  importFile(f, { newDocument = false, plane = 'XY', source = 'ui' } = {}) {
+    const d = this.doc;
+    if (!fs.existsSync(f)) throw new Error(`Arquivo não encontrado: ${f}`);
+    const ext = path.extname(f).slice(1).toLowerCase();
+    const file = path.basename(f);
+    const base = file.replace(/\.[^.]+$/, '').replace(/[^\w\-À-ÿ ]+/g, '_').trim() || 'Importado';
+    if (ext === 'projetista' || ext === 'json') return { ...d.openFile(f), opened: true, kind: 'projeto' };
+    if (newDocument) d.mutate('Novo documento', () => d.load({ name: base }, { silent: true }), source);
+    let body = base, i = 2;
+    while (d.bodies.has(body)) body = `${base}_${i++}`;
+    const add = (feature, kind) => {
+      const r = d.mutate(`Importar ${file}`, () => d.addFeature(feature), source);
+      const st = d.status.find((s) => s.name === r.out);
+      if (st?.state === 'error') { d.undo(); throw new Error(`Não foi possível importar ${file}: ${st.error}`); }
+      return { ...r.result, created: r.out, kind, warnings: st?.warnings || [] };
+    };
+    const viaFreeCAD = () => add({ type: 'import_brep', file: convertWithFreeCAD(f, path.join(WORKSPACE, 'importados')), source: f, body }, 'exato (convertido pelo FreeCAD)');
+    switch (ext) {
+      case 'step': case 'stp': return add({ type: 'import_step', file: f, body }, 'exato');
+      case 'brep': case 'brp': return add({ type: 'import_brep', file: f, body }, 'exato');
+      case 'fcstd': {
+        let objs = [];
+        try { objs = readFCStd(fs.readFileSync(f)); } catch { /* lido pelo FreeCAD abaixo */ }
+        return objs.some((o) => o.brep) && !objs.some((o) => o.binary) ? add({ type: 'import_fcstd', file: f }, 'exato') : viaFreeCAD();
+      }
+      case 'stl': case 'obj': case '3mf': case 'ply': case 'off': case 'glb': return add({ type: 'import_mesh', file: f, body }, 'malha');
+      case 'dxf': return add({ type: 'sketch', plane, ...dxfToSketch(fs.readFileSync(f, 'latin1')) }, 'desenho 2D');
+      case 'svg': return add({ type: 'sketch', plane, ...svgToSketch(fs.readFileSync(f, 'utf8')) }, 'desenho 2D');
+      case 'scad': return add({ type: 'import_scad', file: f, body, vars: Object.fromEntries(scadVariables(f).map((v) => [v.name, v.value])) }, 'OpenSCAD');
+      default: return viaFreeCAD(); // IGES e o que mais o FreeCAD souber abrir
+    }
+  }
+
+  /**
+   * Análise de tensão por elementos finitos (voxels) num worker, para não travar a interface.
+   * Devolve os campos em base64 (grade de nós, von Mises e deslocamentos) para o mapa de cores.
+   */
+  async stressStudy({ body, fixed = [], loads = [], gravity = false, quality = 'normal' }) {
+    const b = this.need(body);
+    const mat = MATERIALS[b.material] || MATERIALS.PLA;
+    if (!mat.E) throw new Error(`O material ${b.material} não tem propriedades mecânicas cadastradas`);
+    const bb = b.m.boundingBox(), diag = Math.hypot(...bb.max.map((v, k) => v - bb.min[k]));
+    const t = tessellate(b.m.shape, { linDefl: Math.max(0.005, diag * 5e-4), angDefl: 0.15, edges: false });
+    const elements = { draft: 8000, normal: 25000, fine: 70000, ultra: 150000 }[quality] || 25000;
+    const data = { positions: t.positions, indices: t.indices, faceIds: t.faceIds, material: { E: mat.E, nu: mat.nu, yield: mat.yield, density: mat.density }, fixed, loads, gravity, elements, volume: b.m.volume(), threads: Math.max(1, Math.min(32, os.availableParallelism() - 1)) };
+    const r = await new Promise((resolve, reject) => {
+      const w = new Worker(new URL('./core/fea-worker.js', import.meta.url), { workerData: data });
+      w.once('message', (m) => (m.error ? reject(new Error(m.error)) : resolve(m.result)));
+      w.once('error', reject);
+      w.once('exit', (code) => { if (code) reject(new Error(`Falha no cálculo (código ${code})`)); });
+    });
+    const b64 = (a) => Buffer.from(a.buffer, a.byteOffset, a.byteLength).toString('base64');
+    this.doc.emit('activity', { label: `Análise de tensão em ${body}: σmáx ${r.maxVonMises.toFixed(2)} MPa`, source: 'ui', time: Date.now() });
+    return { ...r, material: b.material, grid: { ...r.grid, solid: b64(r.grid.solid) }, fields: { vm: b64(r.fields.vm), u: b64(r.fields.u) } };
   }
 
   need(name) {

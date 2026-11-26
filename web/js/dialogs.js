@@ -9,8 +9,17 @@ const desktop = () => !!window.projetista?.desktop;
 const fileName = (p) => String(p).split(/[\\/]/).pop();
 
 // ---------------------------------------------------------------- arquivos
-export async function chooseFile(exts) {
-  if (desktop() && window.projetista.pickFile) return window.projetista.pickFile({ exts });
+// tudo o que o Projetista abre, agrupado como nos diálogos do Windows
+export const OPEN_FILTERS = [
+  { name: 'Todos os formatos suportados', extensions: ['projetista', 'json', 'step', 'stp', 'brep', 'brp', 'fcstd', 'iges', 'igs', 'dxf', 'svg', 'scad', 'stl', 'obj', '3mf', 'ply', 'off', 'glb'] },
+  { name: 'Projeto do Projetista', extensions: ['projetista', 'json'] },
+  { name: 'CAD exato (STEP, IGES, BREP, FreeCAD)', extensions: ['step', 'stp', 'iges', 'igs', 'brep', 'brp', 'fcstd'] },
+  { name: 'Desenho 2D (DXF, SVG)', extensions: ['dxf', 'svg'] },
+  { name: 'OpenSCAD', extensions: ['scad'] },
+  { name: 'Malha (STL, OBJ, 3MF, PLY, OFF, GLB)', extensions: ['stl', 'obj', '3mf', 'ply', 'off', 'glb'] },
+];
+export async function chooseFile(exts, filters = null) {
+  if (desktop() && window.projetista.pickFile) return window.projetista.pickFile({ exts, filters });
   return new Promise((resolve) => {
     const inp = h('input', { type: 'file', accept: exts.map((e) => `.${e}`).join(',') });
     inp.addEventListener('change', async () => {
@@ -47,9 +56,31 @@ export async function openDocument() {
       for (const f of files) list.append(h('div', { class: 'fileitem', ondblclick: () => go(f.path) }, ico('part'), h('div', {}, h('b', {}, f.file), h('div', { class: 'muted' }, new Date(f.modified).toLocaleString('pt-BR'))), h('button', { onclick: () => go(f.path) }, 'Abrir')));
       b.append(list);
     },
-    buttons: [{ label: 'Procurar…', action: async () => { const p = await chooseFile(['projetista', 'json']); if (p) go(p); } }, { label: 'Cancelar', action: ({ close }) => close() }],
+    buttons: [{ label: 'Procurar…', action: async () => { const p = await chooseFile(OPEN_FILTERS[0].extensions, OPEN_FILTERS); if (p) go(p); } }, { label: 'Cancelar', action: ({ close }) => close() }],
   });
-  async function go(p) { d.close(); await rpc('open', { file: p }); app.docFile = p; toast(`Aberto: ${fileName(p)}`); window.dispatchEvent(new CustomEvent('doc-tab', { detail: 'doc' })); }
+  async function go(p) {
+    d.close();
+    // outros formatos abrem num documento novo (o arquivo original não é alterado)
+    if (!/\.projetista(\.json)?$|\.json$/i.test(p)) return importFile(p, { newDocument: true });
+    await rpc('open', { file: p }); app.docFile = p; toast(`Aberto: ${fileName(p)}`); window.dispatchEvent(new CustomEvent('doc-tab', { detail: 'doc' }));
+  }
+}
+/** Importa qualquer formato suportado no documento atual (ou num novo). */
+export async function importFile(p, { newDocument = false } = {}) {
+  if (!p) { p = await chooseFile(OPEN_FILTERS[0].extensions, OPEN_FILTERS); if (!p) return; }
+  setPrompt(`Importando ${fileName(p)}…`);
+  try {
+    const r = await rpc('import_file', { file: p, newDocument });
+    if (r.opened) { app.docFile = p; toast(`Aberto: ${fileName(p)}`); }
+    else {
+      if (newDocument) app.docFile = null;
+      const what = { 'desenho 2D': 'como esboço editável', OpenSCAD: 'como recurso OpenSCAD (variáveis editáveis)', malha: 'como corpo (malha costurada)' }[r.kind] || 'como corpo exato';
+      toast(`${fileName(p)} importado ${what}${r.kind?.includes('FreeCAD') ? ' — convertido pelo FreeCAD' : ''}`);
+      for (const w of (r.warnings || []).slice(0, 3)) toast(w, 'warn');
+      app.vp.fit?.();
+    }
+    window.dispatchEvent(new CustomEvent('doc-tab', { detail: 'doc' }));
+  } catch (e) { toast(e.message, 'err'); } finally { setPrompt(''); }
 }
 export async function saveDocument(as = false) {
   let file = app.docFile;
@@ -63,10 +94,7 @@ export async function saveDocument(as = false) {
   toast(`Salvo: ${r.file}`);
 }
 export async function rebuildAll() { const r = await rpc('rebuild'); toast(`Modelo reconstruído em ${r.regenMs} ms`); }
-export async function importMesh() {
-  const f = await chooseFile(['stl', 'obj']);
-  if (f) await rpc('add_feature', { feature: { type: 'import_mesh', file: f } }).then((r) => r.errors?.length && toast(r.errors[0], 'err'));
-}
+export async function importMesh() { return importFile(null); }
 // ---------------------------------------------------------------- exportação
 export const EXPORT_FORMATS = [
   { id: 'step', ext: 'step', name: 'STEP', icon: 'stepFile', desc: 'Geometria exata (B-rep). Para SolidWorks, Inventor, Fusion, FreeCAD e usinagem (CAM).' },
@@ -200,7 +228,7 @@ export function backstage() {
     h('button', { class: 'bs-back', onclick: close }, '←'),
     item('new', 'Novo', newDocument, 'Peça (mm)'), item('open', 'Abrir', openDocument), item('save', 'Salvar', () => saveDocument()), item('saveAs', 'Salvar como', () => saveDocument(true)),
     h('div', { class: 'bs-sep' }),
-    item('importStep', 'Importar STEP', () => import('./commands.js').then((m) => m.runCommand('import_step'))), item('import', 'Importar STL/OBJ', importMesh),
+    item('import', 'Importar…', () => importFile(null), 'STEP, IGES, FreeCAD, DXF, SVG, OpenSCAD, STL, 3MF…'),
     item('export', 'Exportar…', () => exportDialog(), 'STEP, STL, 3MF, OBJ, GLB, SVG'),
     item('drawing', 'Desenho técnico', drawingDialog),
     h('div', { class: 'bs-sep' }),

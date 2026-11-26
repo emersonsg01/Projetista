@@ -1,5 +1,43 @@
 # Histórico de versões
 
+## 1.3.0 — 2026-11-26
+
+### Abrir arquivos de outros programas
+- **Importar…** (Ctrl+I), **Abrir** e arrastar-e-soltar aceitam STEP, IGES, BREP, projetos do FreeCAD (.FCStd),
+  DXF, SVG, OpenSCAD (.scad), STL, OBJ, 3MF, PLY, OFF e GLB.
+- DXF e SVG viram **esboços editáveis** (contornos fechados prontos para extrudar; unidades convertidas para mm).
+- **OpenSCAD** interpretado com geometria B-rep exata, com as variáveis do script editáveis no painel e ligáveis
+  a parâmetros do documento.
+- IGES e projetos do FreeCAD sem formas gravadas são convertidos pelo **FreeCAD instalado** (detectado sozinho),
+  com cache para abrir sem o FreeCAD depois.
+
+### Esboço
+- **Ctrl+Z / Ctrl+Y dentro do esboço** desfazem e refazem um traço de cada vez. Antes, o Ctrl+Z desfazia no
+  documento e a tela continuava mostrando a geometria antiga, que voltava no traço seguinte.
+- **Borracha** (B), no estilo do SketchUp: clique ou arraste por cima para apagar.
+- **Aparar** (X): corta linhas, círculos e arcos até as interseções, mantendo os cortes presos à geometria.
+
+### Modelo
+- **Delete** exclui o corpo selecionado na tela ou o recurso selecionado no navegador; **Borracha 3D** apaga
+  corpos com um clique (tudo desfazível).
+- Desfazer dentro de um comando aberto não volta mais etapas anteriores a ele (evitava documentos corrompidos);
+  num painel, Ctrl+Z cancela o comando.
+
+### Montagem e simulação (nova aba Simulação)
+- **Articulações** de rotação, deslizante, cilíndrica e rígida, com eixo tirado de uma face, ângulo/distância
+  paramétricos e limites; peças filhas acompanham as peças pai.
+- **Estudo de movimento** com animação, linha do tempo e **detecção de colisões** na geometria exata
+  (separando colisões de interferências fixas).
+- **Análise de tensão** por elementos finitos (voxels hexaédricos com modos incompatíveis, multithread):
+  apoios, forças, pressão e peso próprio; mapa de von Mises e deslocamento, deformação exagerada, fator de
+  segurança e reações. Materiais ganharam módulo de elasticidade, Poisson e escoamento.
+- Ferramentas MCP novas para o Claude: `import_file`, `motion_study` e `stress_study`.
+
+### Correções
+- Arestas curvas (círculos, arcos) eram desenhadas só em parte: a chamada ao OpenCascade usava a sobrecarga
+  errada e devolvia um trecho minúsculo da curva.
+- A seleção da tela e a do navegador não se misturam mais (Delete age sobre o último item clicado).
+
 ## 1.2.0 — 2026-11-03
 
 ### Cotas paramétricas em milímetros

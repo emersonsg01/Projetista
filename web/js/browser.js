@@ -11,7 +11,7 @@ const ICON = {
   box: 'box', cylinder: 'cylinder', cone: 'cone', sphere: 'sphere', torus: 'torus', sketch: 'sketch2d', extrude: 'extrude', revolve: 'revolve', loft: 'loft',
   sweep: 'sweep', pipe: 'pipe', hole: 'hole', fillet: 'fillet', round_edges: 'fillet', chamfer: 'chamfer', draft: 'draft', shell: 'shell', offset_body: 'offset',
   push_pull: 'pushpull', boolean: 'combine', transform: 'move', mirror: 'mirror', pattern_linear: 'patternRect', pattern_circular: 'patternCirc', split: 'split',
-  mate: 'mate', import_step: 'importStep', import_mesh: 'import', appearance: 'appearance', delete_body: 'delete', rename_body: 'edit',
+  mate: 'mate', import_step: 'importStep', import_mesh: 'import', import_brep: 'importStep', import_fcstd: 'importStep', import_scad: 'macro', appearance: 'appearance', delete_body: 'delete', rename_body: 'edit',
 };
 const open = new Set(['bodies', 'root']);
 
@@ -81,7 +81,7 @@ export function renderBrowser() {
       icon: ICON[f.type] || 'part', label: f.name, depth, cls, selected: app.selectedFeature === f.name, title: st.error || (st.warnings || []).join('\n') || `${f.type}${st.ms !== undefined ? ` · ${st.ms} ms` : ''}`,
       toggle: kids.length ? key : undefined, badge: st.state === 'error' ? '⚠' : '',
       actions: [{ icon: 'edit', title: f.type === 'sketch' ? 'Editar esboço' : 'Editar recurso', fn: () => editFeature(f.name) }, { icon: f.suppressed ? 'eye' : 'eyeOff', title: f.suppressed ? 'Reativar' : 'Suprimir', fn: () => rpc('suppress_feature', { name: f.name, suppressed: !f.suppressed }) }],
-      onclick: () => { app.selectedFeature = f.name; renderBrowser(); },
+      onclick: () => { app.selectedFeature = f.name; app.selectedBody = null; app.vp.setSelection([]); renderBrowser(); },
       ondblclick: () => editFeature(f.name),
       drop: () => rpc('set_rollback', { index: i + 1 }),
       menu: () => [

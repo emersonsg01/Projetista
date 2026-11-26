@@ -350,7 +350,9 @@ export function edgePolyline(e, angDefl = 0.1, chordDefl = 0.01) {
   const c = T(new oc.BRepAdaptor_Curve(e));
   if (c.GetType() === oc.GeomAbs_CurveType.GeomAbs_Line) return [xyz(c.Value(c.FirstParameter())), xyz(c.Value(c.LastParameter()))];
   try {
-    const td = T(new oc.GCPnts_TangentialDeflection(c, angDefl, chordDefl, 2, 1e-9, 1e-7));
+    // forma com parâmetros inicial/final explícitos: com 6 argumentos o binding escolhia a sobrecarga
+    // (curva, u1, u2, …) e devolvia só um trecho minúsculo da curva
+    const td = T(new oc.GCPnts_TangentialDeflection(c, c.FirstParameter(), c.LastParameter(), angDefl, chordDefl, 2, 1e-9, 1e-7));
     const pts = [];
     for (let i = 1; i <= td.NbPoints(); i++) pts.push(xyz(td.Value(i)));
     return pts;

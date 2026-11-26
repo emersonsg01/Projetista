@@ -12,7 +12,7 @@ const MAT = {
   line: (c) => new THREE.LineBasicMaterial({ color: c, depthTest: false }),
   dash: (c) => new THREE.LineDashedMaterial({ color: c, dashSize: 1, gapSize: 1, depthTest: false }),
 };
-const COLORS = { free: 0xe8590c, full: 0x1c4f9c, sel: 0x228be6, constr: 0x868e96, preview: 0x339af0, point: 0x1c4f9c, origin: 0xf59f00 };
+const COLORS = { free: 0xe8590c, full: 0x1c4f9c, sel: 0x228be6, constr: 0x868e96, preview: 0x339af0, point: 0x1c4f9c, origin: 0xf59f00, erase: 0xe03131 };
 const GLYPH = { horizontal: 'H', vertical: 'V', parallel: '∥', perpendicular: '⊥', equal: '=', fix: '🔒', tangent: 'T', concentric: '◎', coincident: '•', midpoint: 'M', symmetric: '⋈', pointOnLine: '⊸', pointOnCircle: '⊸' };
 const DIM_TYPES = new Set(['length', 'distance', 'distanceX', 'distanceY', 'radius', 'diameter', 'angle']);
 
@@ -93,6 +93,8 @@ export function tool(kind) { if (S) S.setTool(kind); }
 export function constraintTool(kind) { if (S) S.setTool('constraint', kind); }
 export function toggleConstruction() { if (!S) return; S.construction = !S.construction; S.applyConstructionToSelection(); toast(S.construction ? 'Nova geometria: construção' : 'Nova geometria: normal'); }
 export function deleteSelection() { S?.deleteSelection(); }
+export function undo() { S?.undo(); }
+export function redo() { S?.redo(); }
 export function toggleAutoDims() { app.settings.autoDims = app.settings.autoDims === false; toast(app.settings.autoDims ? 'Cotas automáticas ligadas: a geometria nova já sai cotada em mm' : 'Cotas automáticas desligadas'); }
 export function toggleGlyphs() { app.settings.showConstraints = !app.settings.showConstraints; S?.redraw(); }
 export const session = () => S;
@@ -123,6 +125,10 @@ class Session {
     app.vp.tool = this.handlers();
     app.vp.onFrame = () => this.placeLabels();
     this.lastScreen = { x: 0, y: 0 };
+    // histórico próprio do esboço: Ctrl+Z / Ctrl+Y desfazem um traço de cada vez
+    this.hist = [];
+    this.redoHist = [];
+    this.saved = this.stateCopy();
     // depois do primeiro clique, digitar um número (ou Tab) abre as caixas de valor
     this.onKey = (e) => {
       if (this.typing || this.editor || e.ctrlKey || e.altKey || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
@@ -193,7 +199,7 @@ class Session {
     for (const e of this.entities) {
       const pts = this.entityPoints(e);
       if (!pts.length) continue;
-      const color = this.sel.has(e.id) ? COLORS.sel : e.construction ? COLORS.constr : full ? COLORS.full : COLORS.free;
+      const color = this.eraseSet?.has(e.id) || this.eraseHover === e.id ? COLORS.erase : this.sel.has(e.id) ? COLORS.sel : e.construction ? COLORS.constr : full ? COLORS.full : COLORS.free;
       const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts.map((p) => this.W(p[0], p[1]))), e.construction ? MAT.dash(color) : MAT.line(color));
       if (e.construction) { line.material.dashSize = this.wpp() * 6; line.material.gapSize = this.wpp() * 4; line.computeLineDistances(); }
       line.renderOrder = 20;
@@ -348,8 +354,28 @@ class Session {
   }
 
   // ---------------------------------------------------------- sincronização com o solver
+  stateCopy() { return JSON.parse(JSON.stringify({ points: this.points, entities: this.entities, constraints: this.constraints })); }
+  restoreState(s) {
+    this.points = s.points; this.entities = s.entities; this.constraints = s.constraints;
+    this.sel.clear(); this.selConstraint = null;
+  }
+  undo() {
+    this.cancelTool();
+    if (!this.hist.length) { toast('Nada mais para desfazer neste esboço.', 'warn'); return; }
+    this.redoHist.push(this.stateCopy());
+    this.restoreState(this.hist.pop());
+    this.commit({ history: false });
+  }
+  redo() {
+    this.cancelTool();
+    if (!this.redoHist.length) { toast('Nada para refazer.', 'warn'); return; }
+    this.hist.push(this.stateCopy());
+    this.restoreState(this.redoHist.pop());
+    this.commit({ history: false });
+  }
   commit(opts = {}) {
     this.prune();
+    if (opts.history !== false) { this.hist.push(this.saved); if (this.hist.length > 300) this.hist.shift(); this.redoHist = []; }
     this.chain = this.chain.then(async () => {
       const prev = this.info;
       const pts = Object.fromEntries(Object.entries(this.points).map(([k, p]) => [k, [+p[0].toFixed(9), +p[1].toFixed(9)]]));
@@ -365,7 +391,7 @@ class Session {
       if (opts.guard && broke) {
         // a nova restrição conflita: desfaz como no Inventor ("sobre-restringiria o esboço")
         this.constraints.splice(this.constraints.length - (+opts.guard || 1));
-        if (!opts.quiet) toast('Essa restrição sobre-restringe o esboço e não foi adicionada.', 'warn');
+        if (!opts.quiet) { toast('Essa restrição sobre-restringe o esboço e não foi adicionada.', 'warn'); if (opts.history !== false) this.hist.pop(); }
         await rpc('update_feature', { name: this.name, patch: { constraints: this.constraints } });
         this.apply(await rpc('sketch_info', { name: this.name }));
         return;
@@ -394,6 +420,7 @@ class Session {
     this.info = info;
     for (const [k, p] of Object.entries(info.points)) this.points[k] = p;
     for (const e of this.entities) if (e.type === 'circle' && info.radii[e.id] !== undefined) e.r = info.radii[e.id];
+    this.saved = this.stateCopy();
     this.redraw();
     this.status();
   }
@@ -442,7 +469,8 @@ class Session {
     let best = null;
     for (const e of this.entities) {
       let d;
-      if (e.type === 'line') d = segDist(q, this.points[e.a], this.points[e.b]);
+      if (e.type === 'point') { const p = this.points[e.p]; if (!p) continue; d = Math.hypot(q[0] - p[0], q[1] - p[1]); }
+      else if (e.type === 'line') d = segDist(q, this.points[e.a], this.points[e.b]);
       else { const c = this.points[e.c]; d = Math.abs(Math.hypot(q[0] - c[0], q[1] - c[1]) - this.radiusOf(e)); if (e.type === 'arc' && !onArc(q, c, this.points[e.a], this.points[e.b])) d = Infinity; }
       d /= wpp;
       if (d < px && (!best || d < best.d)) best = { d, e };
@@ -464,6 +492,8 @@ class Session {
       line: 'Linha: clique no ponto inicial (cadeia contínua; Esc termina)', circle: 'Círculo: clique no centro', arc: 'Arco: clique no início, no fim e num ponto do arco',
       rect: 'Retângulo: clique no primeiro canto', rectCenter: 'Retângulo: clique no centro', polygon: 'Polígono: clique no centro', slot: 'Rasgo: clique no primeiro centro',
       sketchPoint: 'Ponto: clique para posicionar', dimension: 'Cota: clique numa linha, círculo, arco ou em dois pontos',
+      eraser: 'Borracha: clique numa linha, círculo ou arco para apagar — ou arraste por cima de vários',
+      trim: 'Aparar: clique no trecho a remover (até as interseções mais próximas)',
       constraint: `Restrição ${sub}: selecione a geometria`,
     };
     this.toolPrompt = this.basePrompt = prompts[kind];
@@ -471,6 +501,7 @@ class Session {
     this.status();
   }
   cancelTool() {
+    this.eraseSet = null; this.eraseHover = null;
     this.closeTyping?.();
     this.tipEl?.remove(); this.tipEl = null;
     this.toolState = null;
@@ -492,6 +523,14 @@ class Session {
           app.vp.el.style.cursor = this.pointAt(ev) ? 'move' : ent ? 'pointer' : '';
           return false;
         }
+        if (t.kind === 'eraser' || t.kind === 'trim') {
+          // destaca em vermelho o que será apagado; arrastando, acumula tudo o que o cursor tocar
+          const ent = this.entityAt(ev, 9);
+          if (this.eraseSet && ent && !this.eraseSet.has(ent.id)) { this.eraseSet.add(ent.id); this.redraw(); }
+          if ((ent?.id || null) !== this.eraseHover) { this.eraseHover = ent?.id || null; this.redraw(); }
+          app.vp.el.style.cursor = ent ? 'crosshair' : '';
+          return true;
+        }
         const from = t.picks.length ? t.picks.at(-1).uv : null;
         const s = this.snap(ev, t.kind === 'line' || t.kind === 'rect' ? from : null);
         if (!s) return true;
@@ -512,6 +551,7 @@ class Session {
           if (pid && pid !== 'O') { drag = pid; return true; }
           return false;
         }
+        if (t.kind === 'eraser') { this.eraseSet = new Set(); const ent = this.entityAt(ev, 9); if (ent) this.eraseSet.add(ent.id); this.redraw(); }
         return true;
       },
       pointerup: (ev) => {
@@ -523,6 +563,8 @@ class Session {
         }
         const t = this.toolState;
         if (!t) { this.selectAt(ev); return true; }
+        if (t.kind === 'eraser') { const set = this.eraseSet; this.eraseSet = null; this.eraseHover = null; if (set?.size) this.eraseEntities(set); else this.redraw(); return true; }
+        if (t.kind === 'trim') { this.trimAt(ev); return true; }
         this.clickTool(ev);
         return true;
       },
@@ -873,6 +915,90 @@ class Session {
     this.sel.clear();
     this.commit();
   }
+  /** Borracha: apaga as entidades tocadas (e o que dependia só delas). */
+  eraseEntities(set) { this.sel = new Set(set); this.selConstraint = null; this.deleteSelection(); }
+
+  /** Remove pontos sem uso e restrições que citam algo que não existe mais. */
+  cleanup() {
+    const used = new Set(['O', ...this.entities.flatMap((e) => [e.a, e.b, e.c, e.p].filter(Boolean))]);
+    for (const id of Object.keys(this.points)) if (!used.has(id)) delete this.points[id];
+    const ids = new Set(this.entities.map((e) => e.id));
+    const ok = (k, v) => (['p', 'q', 'a', 'b'].includes(k) ? !!this.points[v] : ['line', 'l1', 'l2', 'circle', 'c1', 'c2'].includes(k) ? ids.has(v) : true);
+    this.constraints = this.constraints.filter((c) => Object.entries(c).every(([k, v]) => ok(k, v)));
+  }
+
+  /**
+   * Aparar: remove o trecho clicado de uma linha, círculo ou arco até as interseções mais
+   * próximas com o resto do esboço. Os novos pontos de corte ficam presos à geometria
+   * que cortou (ponto na linha/no círculo), então o esboço continua paramétrico.
+   */
+  trimAt(ev) {
+    const e = this.entityAt(ev, 9);
+    const hit = app.vp.planePoint(ev, this.M);
+    if (!e || !hit || e.type === 'point') return;
+    const P = this.points, q = [hit.u, hit.v];
+    const cuts = [];
+    for (const o of this.entities) if (o !== e && o.type !== 'point') for (const p of intersectEnt(P, e, o, this.radiusOf.bind(this))) cuts.push({ p, other: o });
+    const mk = (p) => { const id = this.uid('p'); this.points[id] = [p[0], p[1]]; return id; };
+    const pin = (pid, cut) => { // prende o ponto de corte na entidade que cortou
+      const o = cut.other, near = [o.a, o.b].find((k) => k && Math.hypot(P[k][0] - cut.p[0], P[k][1] - cut.p[1]) < 1e-6);
+      if (near) this.constraints.push({ type: 'coincident', p: pid, q: near });
+      else this.constraints.push(o.type === 'line' ? { type: 'pointOnLine', p: pid, line: o.id } : { type: 'pointOnCircle', p: pid, circle: o.id });
+    };
+    const erase = () => { this.eraseEntities(new Set([e.id])); };
+    if (e.type === 'line') {
+      const A = P[e.a], B = P[e.b], d = [B[0] - A[0], B[1] - A[1]], L2 = d[0] * d[0] + d[1] * d[1] || 1;
+      const tOf = (p) => ((p[0] - A[0]) * d[0] + (p[1] - A[1]) * d[1]) / L2;
+      const tq = tOf(q);
+      const ts = cuts.map((c) => ({ ...c, t: tOf(c.p) })).filter((c) => c.t > 1e-6 && c.t < 1 - 1e-6);
+      const lo = ts.filter((c) => c.t < tq).sort((x, y) => y.t - x.t)[0], hi = ts.filter((c) => c.t > tq).sort((x, y) => x.t - y.t)[0];
+      if (!lo && !hi) return erase();
+      this.constraints = this.constraints.filter((c) => !(c.type === 'length' && c.line === e.id));
+      if (!lo) { const np = mk(hi.p); e.a = np; pin(np, hi); }
+      else if (!hi) { const np = mk(lo.p); e.b = np; pin(np, lo); }
+      else {
+        const na = mk(lo.p), nb = mk(hi.p);
+        const nl = { id: this.uid('l'), type: 'line', a: nb, b: e.b, ...(e.construction ? { construction: true } : {}) };
+        e.b = na;
+        this.entities.push(nl);
+        const hv = this.constraints.filter((c) => (c.type === 'horizontal' || c.type === 'vertical') && c.line === e.id);
+        for (const c of hv) this.constraints.push({ type: c.type, line: nl.id });
+        if (!hv.length) this.constraints.push({ type: 'parallel', l1: e.id, l2: nl.id }, { type: 'pointOnLine', p: nb, line: e.id });
+        pin(na, lo); pin(nb, hi);
+      }
+    } else {
+      const c = P[e.c], ang = (p) => Math.atan2(p[1] - c[1], p[0] - c[0]);
+      const norm = (a, base) => { let x = a - base; while (x < 0) x += 2 * Math.PI; while (x >= 2 * Math.PI) x -= 2 * Math.PI; return x; };
+      if (e.type === 'circle') {
+        if (cuts.length < 2) return erase();
+        const base = ang(q);
+        const s = cuts.map((k) => ({ ...k, a: norm(ang(k.p), base) })).sort((x, y) => x.a - y.a);
+        const after = s[0], before = s[s.length - 1]; // o trecho clicado vai de "before" até "after" passando pelo clique
+        const pa = mk(after.p), pb = mk(before.p);
+        Object.assign(e, { type: 'arc', a: pa, b: pb });
+        delete e.r;
+        pin(pa, after); pin(pb, before);
+      } else {
+        const a0 = ang(P[e.a]), span = norm(ang(P[e.b]), a0) || 2 * Math.PI, aq = norm(ang(q), a0);
+        const s = cuts.map((k) => ({ ...k, a: norm(ang(k.p), a0) })).filter((k) => k.a > 1e-6 && k.a < span - 1e-6);
+        const lo = s.filter((k) => k.a < aq).sort((x, y) => y.a - x.a)[0], hi = s.filter((k) => k.a > aq).sort((x, y) => x.a - y.a)[0];
+        if (!lo && !hi) return erase();
+        if (!lo) { const np = mk(hi.p); e.a = np; pin(np, hi); }
+        else if (!hi) { const np = mk(lo.p); e.b = np; pin(np, lo); }
+        else {
+          const na = mk(lo.p), nb = mk(hi.p);
+          const na2 = { id: this.uid('a'), type: 'arc', c: e.c, a: nb, b: e.b, ...(e.construction ? { construction: true } : {}) };
+          e.b = na;
+          this.entities.push(na2);
+          this.constraints.push({ type: 'equal', l1: e.id, l2: na2.id });
+          pin(na, lo); pin(nb, hi);
+        }
+      }
+    }
+    this.cleanup();
+    this.redraw();
+    this.commit();
+  }
 }
 
 // ---------------------------------------------------------------- geometria 2D
@@ -888,6 +1014,32 @@ function onArc(q, c, a, b) {
   if (t1 <= t0) t1 += 2 * Math.PI;
   if (t < t0) t += 2 * Math.PI;
   return t <= t1;
+}
+/** Pontos de interseção entre duas entidades do esboço (dentro dos trechos de linha/arco). */
+function intersectEnt(P, e, o, radiusOf) {
+  const inSeg = (l, p) => { const A = P[l.a], B = P[l.b], d = [B[0] - A[0], B[1] - A[1]], L2 = d[0] * d[0] + d[1] * d[1] || 1, t = ((p[0] - A[0]) * d[0] + (p[1] - A[1]) * d[1]) / L2; return t >= -1e-9 && t <= 1 + 1e-9; };
+  const onCurve = (k, p) => k.type === 'circle' || onArc(p, P[k.c], P[k.a], P[k.b]);
+  const ok = (p) => (e.type === 'line' ? inSeg(e, p) : onCurve(e, p)) && (o.type === 'line' ? inSeg(o, p) : onCurve(o, p));
+  let pts = [];
+  if (e.type === 'line' && o.type === 'line') {
+    const A = P[e.a], B = P[e.b], C = P[o.a], D = P[o.b];
+    const r = [B[0] - A[0], B[1] - A[1]], s = [D[0] - C[0], D[1] - C[1]], den = r[0] * s[1] - r[1] * s[0];
+    if (Math.abs(den) > 1e-12) { const t = ((C[0] - A[0]) * s[1] - (C[1] - A[1]) * s[0]) / den; pts = [[A[0] + t * r[0], A[1] + t * r[1]]]; }
+  } else if (e.type === 'line' || o.type === 'line') {
+    const l = e.type === 'line' ? e : o, k = e.type === 'line' ? o : e;
+    const A = P[l.a], B = P[l.b], c = P[k.c], R = radiusOf(k);
+    const d = [B[0] - A[0], B[1] - A[1]], f = [A[0] - c[0], A[1] - c[1]];
+    const a = d[0] * d[0] + d[1] * d[1], b = 2 * (f[0] * d[0] + f[1] * d[1]), cc = f[0] * f[0] + f[1] * f[1] - R * R, disc = b * b - 4 * a * cc;
+    if (a > 1e-18 && disc >= 0) { const sq = Math.sqrt(disc); pts = [(-b - sq) / (2 * a), (-b + sq) / (2 * a)].map((t) => [A[0] + t * d[0], A[1] + t * d[1]]); }
+  } else {
+    const c1 = P[e.c], c2 = P[o.c], r1 = radiusOf(e), r2 = radiusOf(o), dx = c2[0] - c1[0], dy = c2[1] - c1[1], dd = Math.hypot(dx, dy);
+    if (dd > 1e-12 && dd <= r1 + r2 + 1e-9 && dd >= Math.abs(r1 - r2) - 1e-9) {
+      const a = (r1 * r1 - r2 * r2 + dd * dd) / (2 * dd), h = Math.sqrt(Math.max(0, r1 * r1 - a * a));
+      const m = [c1[0] + (a * dx) / dd, c1[1] + (a * dy) / dd];
+      pts = [[m[0] + (h * dy) / dd, m[1] - (h * dx) / dd], [m[0] - (h * dy) / dd, m[1] + (h * dx) / dd]];
+    }
+  }
+  return pts.filter(ok);
 }
 /** Número no formato brasileiro, sem zeros à direita: 40, 40,5, 12,375. */
 export function fmtNum(v, digits = 3) { return Number.isFinite(+v) ? (+(+v).toFixed(digits)).toString().replace('.', ',') : String(v); }

@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import path from 'node:path';
+import { read3MF, readPLY, readOFF, readGLB } from './importers.js';
 
 // ----------------------------------------------------------------- leitura
 export function readMeshFile(file) {
@@ -9,7 +10,17 @@ export function readMeshFile(file) {
   const ext = path.extname(file).toLowerCase();
   if (ext === '.obj') return readOBJ(buf.toString('utf8'));
   if (ext === '.stl') return readSTL(buf);
-  throw new Error(`Formato não suportado para importação: ${ext} (use .stl ou .obj)`);
+  if (ext === '.3mf') return weldMesh(read3MF(buf));
+  if (ext === '.ply') return weldMesh(readPLY(buf));
+  if (ext === '.off') return readOFF(buf.toString('latin1'));
+  if (ext === '.glb') return weldMesh(readGLB(buf));
+  throw new Error(`Formato de malha não suportado: ${ext} (use STL, OBJ, 3MF, PLY, OFF ou GLB)`);
+}
+/** Solda os vértices de uma malha indexada (formatos que repetem vértices por face). */
+function weldMesh({ positions, indices }) {
+  const pos = [];
+  for (const i of indices) pos.push(positions[3 * i], positions[3 * i + 1], positions[3 * i + 2]);
+  return weld(pos);
 }
 
 function readSTL(buf) {

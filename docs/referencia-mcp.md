@@ -2,7 +2,7 @@
 
 # Referência do servidor MCP
 
-Servidor `projetista` versão 1.1.0. Transporte: stdio. 19 ferramentas, 1 prompt(s), 1 recurso(s).
+Servidor `projetista` versão 1.3.0. Transporte: stdio. 22 ferramentas, 1 prompt(s), 1 recurso(s).
 
 Como configurar o Claude: veja [manual-do-usuario.md](manual-do-usuario.md#13-claude-e-o-servidor-mcp).
 
@@ -25,6 +25,9 @@ Como configurar o Claude: veja [manual-do-usuario.md](manual-do-usuario.md#13-cl
 - [`document`](#document)
 - [`export_model`](#export_model)
 - [`technical_drawing`](#technical_drawing)
+- [`import_file`](#import_file)
+- [`motion_study`](#motion_study) · somente leitura
+- [`stress_study`](#stress_study) · somente leitura
 - [`catalog`](#catalog) · somente leitura
 - [`open_viewer`](#open_viewer) · somente leitura
 
@@ -218,6 +221,42 @@ Gera desenho técnico SVG por remoção EXATA de linhas ocultas (HLR): vistas fr
 | `sheet` | `A3` \| `A4` | não |  |
 | `title` | texto | não |  |
 | `file` | texto | não |  |
+
+## import_file
+
+Importa um arquivo de outro programa no documento: STEP/IGES/BREP/FCStd (FreeCAD) viram corpos B-rep exatos (IGES usa o FreeCAD instalado); DXF/SVG viram esboços editáveis no plano XY; .scad (OpenSCAD) vira recurso paramétrico com as variáveis do script; STL/OBJ/3MF/PLY/OFF/GLB viram sólidos. Arquivo .projetista é aberto.
+
+| Parâmetro | Tipo | Obrigatório | Descrição |
+|---|---|---|---|
+| `file` | texto | sim | Caminho do arquivo (absoluto ou relativo à pasta de projetos) |
+| `newDocument` | sim/não | não | Importa num documento novo |
+| `plane` | `XY` \| `XZ` \| `YZ` | não | Plano do esboço para DXF/SVG |
+
+## motion_study
+
+Estudo de movimento: varia articulações (features "joint": revolute/slider/cylindrical/rigid, com body, parent, ref de face ou axis/origin, angle, distance, min, max) entre dois valores e retorna as interferências entre corpos nas posições verificadas (colisões só em parte do percurso e interferências permanentes).
+
+_Somente leitura: não altera o documento._
+
+| Parâmetro | Tipo | Obrigatório | Descrição |
+|---|---|---|---|
+| `drivers` | lista de objeto { joint, from, to } | sim | Articulações a mover (graus para rotação, mm para deslizante) |
+| `steps` | número | não |  |
+| `checks` | número | não | Quantas posições verificar quanto a colisões (padrão 24) |
+
+## stress_study
+
+Análise de tensão linear-elástica (elementos finitos de voxel, multithread) de um corpo: faces fixas, forças (N) ou pressão (MPa) em faces, peso próprio opcional. Usa E, ν e escoamento do material do corpo. Retorna tensão de von Mises máxima, deslocamento máximo, fator de segurança e reações. Índices de face: use measure/analyze ou get_state.
+
+_Somente leitura: não altera o documento._
+
+| Parâmetro | Tipo | Obrigatório | Descrição |
+|---|---|---|---|
+| `body` | texto | sim |  |
+| `fixed` | lista de número | sim | Índices das faces engastadas |
+| `loads` | lista de objeto { faces, force, pressure } | não |  |
+| `gravity` | sim/não | não |  |
+| `quality` | `draft` \| `normal` \| `fine` \| `ultra` | não |  |
 
 ## catalog
 

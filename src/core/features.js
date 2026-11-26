@@ -5,6 +5,10 @@ import { v3, axisVec, frameMatrix, planeFrame, planeMatrix, applyMat } from './k
 import { solveSketch } from './sketch.js';
 import { MATERIALS } from './materials.js';
 import { readMeshFile } from './io.js';
+import { readFCStd } from './importers.js';
+import { runScad } from './scad.js';
+import { scadBackend } from './scadgeom.js';
+import { I4, mul4 as mul4M, jointAxis, jointLocal, clampJoint } from './motion.js';
 import * as occ from '../occ/occ.js';
 import { Solid } from '../occ/body.js';
 import { selectFaces, selectEdges } from '../occ/select.js';
@@ -23,6 +27,13 @@ const ISO = {
   M12: [10.2, 13.5, 20, 12.6, 1.75], M16: [14, 17.5, 26, 16.6, 2.0], M20: [17.5, 22, 33, 20.6, 2.5], M24: [21, 26, 40, 24.8, 3.0],
 };
 export const ISO_THREADS = ISO;
+
+function uniqueBodyName(ctx, label) {
+  const base = String(label || 'Corpo').replace(/[^\w\-À-ÿ ]+/g, '_').trim() || 'Corpo';
+  let n = base, i = 2;
+  while (ctx.bodies.has(n)) n = `${base}_${i++}`;
+  return n;
+}
 
 function bodyOf(ctx, name) {
   const b = ctx.bodies.get(name);
@@ -524,6 +535,24 @@ export const FEATURES = {
       return f.body;
     },
   },
+  joint: {
+    label: 'Junta',
+    apply(f, ctx) {
+      // move o corpo pela junta a partir da posição de repouso; filhos acompanham o pai
+      const b = bodyOf(ctx, f.body);
+      if (b.motion) throw new Error(`O corpo '${f.body}' já tem uma junta — use uma junta por corpo (encadeie pelo corpo pai)`);
+      if (f.parent && f.parent === f.body) throw new Error('A junta precisa de um corpo pai diferente do corpo que se move');
+      const parent = f.parent ? bodyOf(ctx, f.parent) : null;
+      const ax = jointAxis(f, ctx, ctx.bodies);
+      const { angle, distance } = clampJoint(f, ctx, f.angle !== undefined ? ctx.num(f.angle) : 0, f.distance !== undefined ? ctx.num(f.distance) : 0, (m) => ctx.warn(m));
+      const P = parent?.motion || I4;
+      const M = mul4M(P, jointLocal(f.kind || 'revolute', ax, angle, distance));
+      if (M.some((v, i) => Math.abs(v - I4[i]) > 1e-15)) b.m = Solid.of(occ.place(b.m.shape, M));
+      b.motion = M;
+      b.feature = f.name;
+      return { body: f.body, kind: f.kind || 'revolute', origin: ax.origin, axis: ax.axis, angle, distance, parentMotion: P };
+    },
+  },
   import_step: {
     label: 'Importar STEP',
     apply(f, ctx) {
@@ -544,10 +573,53 @@ export const FEATURES = {
       for (let k = 0; k < t.length; k += 3) {
         try { faces.push(occ.faceFromWires(occ.polygonWire([P(t[k]), P(t[k + 1]), P(t[k + 2])]))); } catch { /* triângulo degenerado */ }
       }
-      let s = occ.sew(faces);
+      let s = occ.clean(occ.sew(faces)); // triângulos coplanares viram faces únicas
       if (f.scale) s = occ.scale(s, [0, 0, 0], ctx.num(f.scale));
       if (f.at) s = occ.translate(s, ctx.vec(f.at));
       return output(ctx, f, s);
+    },
+  },
+  import_brep: {
+    label: 'Importar B-rep',
+    apply(f, ctx) {
+      // .brep nativo do OpenCascade (também o resultado das conversões feitas pelo FreeCAD)
+      let s = occ.fromBRep(fs.readFileSync(f.file, 'latin1'));
+      if (f.scale) s = occ.scale(s, [0, 0, 0], ctx.num(f.scale));
+      if (f.at) s = occ.translate(s, ctx.vec(f.at));
+      return output(ctx, f, s);
+    },
+  },
+  import_fcstd: {
+    label: 'Importar FreeCAD',
+    apply(f, ctx) {
+      // cada objeto visível do projeto do FreeCAD vira um corpo com o rótulo dele
+      const objs = readFCStd(fs.readFileSync(f.file)).filter((o) => o.brep);
+      if (!objs.length) throw new Error('O projeto do FreeCAD não tem sólidos visíveis gravados (abra e salve no FreeCAD com "Salvar formas" ligado)');
+      const names = [];
+      for (const o of objs) {
+        let s = occ.fromBRep(o.brep);
+        if (f.at) s = occ.translate(s, ctx.vec(f.at));
+        const name = uniqueBodyName(ctx, o.label);
+        output(ctx, { ...f, body: name, operation: 'new' }, s);
+        names.push(name);
+      }
+      return { bodies: names };
+    },
+  },
+  import_scad: {
+    label: 'Importar OpenSCAD',
+    apply(f, ctx) {
+      // o script roda de novo a cada regeneração: as variáveis podem usar os parâmetros do documento
+      const vars = Object.fromEntries(Object.entries(f.vars || {}).map(([k, v]) => [k, typeof v === 'string' && !/^["']/.test(v) ? ctx.num(v) : v]));
+      const objs = runScad(f.file, scadBackend({ warn: (m) => ctx.warn(m) }), { vars, warn: (m) => ctx.warn(m) }).filter((o) => o.dim === 3);
+      if (!objs.length) throw new Error('O script OpenSCAD não gerou sólidos 3D (desenhos 2D precisam de linear_extrude ou rotate_extrude)');
+      if (f.separate && objs.length > 1) {
+        const base = f.body || 'SCAD';
+        const names = objs.map((o, i) => { const name = uniqueBodyName(ctx, `${base}_${i + 1}`); output(ctx, { ...f, body: name, operation: 'new', color: o.color || f.color }, o.s); return name; });
+        return { bodies: names };
+      }
+      const s = objs.length === 1 ? objs[0].s : occ.clean(occ.fuseAll(objs.map((o) => o.s)));
+      return output(ctx, { ...f, color: f.color || objs.find((o) => o.color)?.color }, s);
     },
   },
   appearance: {
@@ -573,4 +645,5 @@ export const FEATURE_PREFIX = {
   draft: 'Saída', boolean: 'Booleana', transform: 'Mover', mirror: 'Espelho', pattern_linear: 'PadrãoRet', pattern_circular: 'PadrãoCirc',
   split: 'Divisão', shell: 'Casca', round_edges: 'Filete', offset_body: 'Offset', push_pull: 'PushPull', mate: 'Junta',
   import_step: 'STEP', import_mesh: 'Importação', appearance: 'Aparência', delete_body: 'Remover', rename_body: 'Renomear',
+  joint: 'Articulação', import_brep: 'BRep', import_fcstd: 'FreeCAD', import_scad: 'OpenSCAD',
 };

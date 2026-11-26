@@ -58,6 +58,7 @@ class Panel {
     draggable(el, head);
     const body = h('div', { class: 'pp-body' });
     for (const sec of c.sections || []) {
+      if (sec.show && !sec.show(this.spec, app)) continue;
       const fields = sec.fields.filter((f) => !f.show || f.show(this.spec, app));
       if (!fields.length) continue;
       const open = !this.collapsed.has(sec.title);

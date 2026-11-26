@@ -51,7 +51,12 @@ boolean (target, tools, operation, keepTools?) · transform (body, translate, ro
 mirror (body, normal, offset, copy?) · pattern_linear (body, direction, count, spacing, direction2?, count2?, spacing2?, skip?, copy?)
 pattern_circular (body, axis, center, count, angle, copy?) · split (body, normal, offset, keep "both"|"positive"|"negative", otherBody?)
 mate (body, face, to:{body,...seletor}, offset, angle, align "centroid"|"plane", shift) · import_step (file, at?, scale?, body)
-import_mesh (file .stl/.obj ≤60k triângulos, vira B-rep) · appearance (body, material?, color?) · delete_body · rename_body
+import_mesh (file .stl/.obj/.3mf/.ply/.off/.glb ≤60k triângulos, vira B-rep) · import_brep (file .brep) · import_fcstd (file .FCStd: um corpo por objeto visível)
+import_scad (file .scad, vars:{nome: número|expressão com parâmetros}, separate?: um corpo por objeto) — interpreta OpenSCAD com geometria exata
+joint (kind "revolute"|"slider"|"cylindrical"|"rigid", body, parent? (senão o chão), ref:{body,type:"Cylinder"|"Plane",near:[x,y,z]} OU axis+origin,
+  angle (°), distance (mm), min/max (limites), min2/max2 (distância da cilíndrica)) — articulação; filhos acompanham o pai; uma junta por corpo
+appearance (body, material?, color?) · delete_body · rename_body
+Outros formatos: use a ferramenta import_file (STEP, IGES via FreeCAD, DXF/SVG → esboço, OpenSCAD, malhas). Simulação: motion_study (articulações) e stress_study (tensão).
 
 ## Dicas para o Claude
 1. Parâmetros primeiro (set_parameters); depois add_features em lote (uma operação desfazível).

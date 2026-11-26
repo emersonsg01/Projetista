@@ -74,6 +74,7 @@ vp.onClick = async (e) => {
   const hit = vp.pick(e, { faces: true });
   if (!hit) { app.selectedBody = null; app.selectedFace = null; vp.setSelection([]); setPrompt(''); renderBrowser(); return; }
   app.selectedBody = hit.body;
+  app.selectedFeature = null; // Delete passa a valer para o corpo clicado
   app.selectedFace = hit;
   vp.setSelection([{ kind: 'face', body: hit.body, index: hit.index }]);
   renderBrowser();
@@ -184,8 +185,13 @@ function updateChrome() {
   $('#tabDoc').querySelector('.nm').textContent = s.name;
   document.title = `Projetista — ${s.name}`;
   const u = $('[data-cmd=undo]'), r = $('[data-cmd=redo]');
-  if (u) { u.disabled = !s.canUndo; u.title = s.undoLabel ? `Desfazer: ${s.undoLabel} (Ctrl+Z)` : 'Desfazer'; }
-  if (r) { r.disabled = !s.canRedo; r.title = s.redoLabel ? `Refazer: ${s.redoLabel} (Ctrl+Y)` : 'Refazer'; }
+  if (app.sketching) { // no esboço os botões usam o histórico do próprio esboço
+    if (u) { u.disabled = false; u.title = 'Desfazer o último traço do esboço (Ctrl+Z)'; }
+    if (r) { r.disabled = false; r.title = 'Refazer no esboço (Ctrl+Y)'; }
+  } else {
+    if (u) { u.disabled = !s.canUndo; u.title = s.undoLabel ? `Desfazer: ${s.undoLabel} (Ctrl+Z)` : 'Desfazer'; }
+    if (r) { r.disabled = !s.canRedo; r.title = s.redoLabel ? `Refazer: ${s.redoLabel} (Ctrl+Y)` : 'Refazer'; }
+  }
   const mat = $('#qatMaterial');
   if (mat && mat.options.length !== s.materials.length) { mat.innerHTML = ''; for (const m of s.materials) mat.append(h('option', {}, m)); }
   if (mat && document.activeElement !== mat) mat.value = app.selectedBody ? (s.summary.bodies.find((b) => b.name === app.selectedBody)?.material || s.defaultMaterial) : s.defaultMaterial;
@@ -213,7 +219,7 @@ async function showHome(on) {
     h('div', { class: 'cards' },
       card('part', 'Peça (mm)', 'Documento de peça vazio', async () => { await D.newDocument(); showHome(false); }),
       card('open', 'Abrir…', 'Projetos .projetista', () => D.openDocument()),
-      card('importStep', 'Importar STEP', 'Geometria B-rep de outro CAD', async () => { showHome(false); runCommand('import_step'); }),
+      card('import', 'Abrir/Importar arquivo', 'STEP, IGES, FreeCAD, DXF, SVG, OpenSCAD, STL, 3MF…', async () => { showHome(false); runCommand('importAny'); }),
       card('claude', 'Conectar o Claude', 'Servidor MCP deste app', () => D.claudeDialog())),
     h('h3', {}, 'Exemplos'),
     h('div', { class: 'cards' }, ...EXAMPLES.map((ex) => card(ex.icon, ex.title, ex.desc, async () => { await rpc.rpc('load_document', { data: ex.data }); app.fitted = false; showHome(false); setTimeout(() => vp.fit([1, -1, 0.8]), 300); }))),
@@ -246,6 +252,7 @@ addEventListener('keydown', (e) => {
   if (e.key === 'F3') { vp.setNavMode(vp.navMode === 'zoom' ? 'orbit' : 'zoom'); return; }
   if (e.key === 'F4') { vp.setNavMode('orbit'); return; }
   if (e.ctrlKey && e.key.toLowerCase() === 'f') { e.preventDefault(); $('#cmdSearch').focus(); return; }
+  if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); runCommand('redo'); return; }
   const combo = `${e.ctrlKey ? 'ctrl+' : ''}${e.shiftKey && e.key.length > 1 ? 'shift+' : e.shiftKey ? 'shift+' : ''}${e.key.length === 1 ? e.key.toLowerCase() : e.key.toLowerCase()}`;
   const id = (app.sketching && KEYMAP.get(`s:${combo}`)) || KEYMAP.get(`m:${combo}`);
   if (id) { e.preventDefault(); runCommand(id); }
@@ -268,7 +275,7 @@ function buildEmpty() {
     h('div', { class: 'empty-actions' },
       act('sketch2d', 'Desenhar um esboço', 'Perfil 2D para extrudar ou revolver', () => runCommand('sketch2d')),
       act('box', 'Criar uma caixa', 'Um sólido pronto, com medidas editáveis', () => runCommand('box')),
-      act('importStep', 'Importar STEP', 'Trazer uma peça de outro CAD', () => runCommand('import_step')),
+      act('import', 'Importar arquivo', 'STEP, IGES, FreeCAD, DXF, SVG, OpenSCAD, STL…', () => runCommand('importAny')),
       act('part', 'Abrir um exemplo', 'Suporte, flange ou caixa com tampa', () => showHome(true))),
     h('div', { class: 'empty-tips' },
       h('span', {}, h('kbd', {}, 'Botão esquerdo'), ' girar'), h('span', {}, h('kbd', {}, 'Botão do meio'), ' deslocar'),
@@ -284,3 +291,22 @@ buildChrome();
 buildEmpty();
 renderRibbon();
 setTab('model');
+
+// ---------------------------------------------------------------- arrastar arquivos para a janela
+// STEP, IGES, FreeCAD, DXF, SVG, OpenSCAD, malhas… são importados no documento atual; um projeto
+// .projetista é aberto. No app desktop o arquivo é lido onde está (includes do OpenSCAD funcionam).
+addEventListener('dragover', (e) => { if ([...(e.dataTransfer?.types || [])].includes('Files')) { e.preventDefault(); document.body.classList.add('dropping'); } });
+addEventListener('dragleave', (e) => { if (!e.relatedTarget) document.body.classList.remove('dropping'); });
+addEventListener('drop', async (e) => {
+  if (!e.dataTransfer?.files?.length) return;
+  e.preventDefault();
+  document.body.classList.remove('dropping');
+  for (const f of e.dataTransfer.files) {
+    let p = window.projetista?.pathForFile?.(f);
+    if (!p) {
+      setPrompt(`Enviando ${f.name}…`);
+      p = (await fetch(`/api/upload?name=${encodeURIComponent(f.name)}`, { method: 'POST', body: f }).then((x) => x.json()).catch(() => null))?.path;
+    }
+    if (p) await D.importFile(p);
+  }
+});

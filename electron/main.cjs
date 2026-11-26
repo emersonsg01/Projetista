@@ -112,8 +112,9 @@ async function createWindow() {
 }
 
 ipcMain.handle('show-file', (_e, f) => shell.showItemInFolder(f));
-ipcMain.handle('pick-file', async (_e, { exts } = {}) => {
-  const r = await dialog.showOpenDialog(win, { defaultPath: HOME, properties: ['openFile'], filters: [{ name: (exts || []).join(', ').toUpperCase(), extensions: exts || ['*'] }, { name: 'Todos', extensions: ['*'] }] });
+ipcMain.handle('pick-file', async (_e, { exts, filters } = {}) => {
+  const list = filters?.length ? filters : [{ name: (exts || []).join(', ').toUpperCase(), extensions: exts || ['*'] }];
+  const r = await dialog.showOpenDialog(win, { defaultPath: HOME, properties: ['openFile'], filters: [...list, { name: 'Todos', extensions: ['*'] }] });
   return r.canceled ? null : r.filePaths[0];
 });
 ipcMain.handle('save-file', async (_e, { defaultName, defaultPath, exts, filters } = {}) => {

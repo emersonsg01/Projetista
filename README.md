@@ -132,6 +132,9 @@ Enter confirma · Ctrl+Z/Y · Ctrl+Shift+P parâmetros · F12 ferramentas de des
 | `export_model` | STEP (exato), STL, 3MF, OBJ, GLB, com qualidade de tesselagem |
 | `technical_drawing` | Desenho SVG A3/A4 com HLR, cotas, chamadas de furos (n× Ø), carimbo, 1º/3º diedro |
 | `system_resources` | CPU, RAM, workers, GPU/VRAM |
+| `import_file` | Importa STEP, IGES (via FreeCAD), BREP, FCStd, DXF/SVG (→ esboço), OpenSCAD (→ recurso paramétrico) e malhas |
+| `motion_study` | Move articulações e devolve as colisões entre peças ao longo do movimento |
+| `stress_study` | Análise de tensão por elementos finitos: von Mises, deslocamento, fator de segurança, reações |
 
 ## Recursos de modelagem
 
@@ -147,7 +150,11 @@ Enter confirma · Ctrl+Z/Y · Ctrl+Shift+P parâmetros · F12 ferramentas de des
 | Assistente de furos ISO M2–M24 (passante, cego com ponta 118°, rebaixo ISO 4762, escareado) | SolidWorks Hole Wizard |
 | Booleanas, mover/girar, espelhar, padrões, dividir por plano | todos |
 | Junta face-com-face com folga e ângulo | Inventor, SolidWorks, Fusion |
-| Importar STEP e STL/OBJ (convertido em B-rep) | todos |
+| Importar STEP, IGES, BREP, FCStd, DXF/SVG (esboço editável), malhas STL/OBJ/3MF/PLY/OFF/GLB | todos, FreeCAD |
+| **OpenSCAD** interpretado com geometria exata e variáveis ligáveis a parâmetros | OpenSCAD |
+| Borracha e aparar no esboço; desfazer traço a traço | SketchUp, Inventor |
+| **Articulações** (rotação, deslizante, cilíndrica, rígida) com limites e **estudo de movimento** com colisões | Inventor, Fusion Motion Study |
+| **Análise de tensão** por elementos finitos (voxels, multithread): von Mises, deslocamento, fator de segurança | Fusion Simulation, SolidWorks SimulationXpress |
 | Materiais com densidade e preço, BOM com custo | Inventor iProperties |
 | Checagem de impressão 3D (balanços, paredes finas por offset exato, tempo, filamento) | Fusion 3D Print |
 
@@ -184,9 +191,13 @@ proíbe), e o OpenCascade é uma biblioteca LGPL usada como dependência.
 - O kernel roda em WebAssembly, que é mais lento que o OpenCascade nativo. Estudos e otimizações
   compensam isso distribuindo o trabalho pelo pool de workers.
 - Booleanas grandes não escalam com threads dentro de um único kernel. Só a tesselagem escala.
-- Escala não uniforme não é suportada no B-rep exato.
-- Sem simulação por elementos finitos e sem CAM.
-- Sem exportação IGES (o build do OpenCascade não inclui).
+- Escala não uniforme não é suportada no B-rep exato (no OpenSCAD ela é aproximada por facetas).
+- A análise de tensão é linear-elástica com malha de voxels: boa para comparar versões e achar pontos
+  críticos, não para certificação. Sem CAM.
+- Sem exportação IGES, e a importação de IGES precisa do FreeCAD instalado (o build do OpenCascade não
+  inclui IGES). Formatos proprietários (.sldprt, .ipt, .f3d) exigem exportar STEP no programa de origem.
+- O estudo de movimento não resolve mecanismos de malha fechada (quatro barras): cada articulação move o
+  corpo em relação ao pai.
 - Casca sobre faces que já têm filetes e furos pode falhar. Nesse caso, aplique a casca antes dos
   filetes.
 - Instalador sem assinatura de código.
@@ -194,7 +205,7 @@ proíbe), e o OpenCascade é uma biblioteca LGPL usada como dependência.
 ## Testes
 
 ```bash
-npm test                                          # núcleo (verificações analíticas) + kernel exato + API da interface
+npm test                                          # núcleo, kernel exato, API da interface, importação, movimento e tensão
 node tests/ui-api.mjs                             # transações, edição de esboço, renomear
 node tests/pool-test.mjs                          # pool paralelo e otimização
 node tests/mcp-e2e.mjs                            # MCP ponta a ponta (imagens em tests/out/)

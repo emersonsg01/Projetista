@@ -3,9 +3,10 @@
 import { rpc } from './rpc.js';
 import { app, bodyNames, sketchNames, edgesOf, facesOf, r6, saveSettings } from './store.js';
 import { openPanel, activePanel } from './panel.js';
-import { toast } from './ui.js';
+import { toast, setPrompt } from './ui.js';
 import * as D from './dialogs.js';
 import * as SK from './sketcher.js';
+import * as SIM from './simulation.js';
 
 // ---------------------------------------------------------------- campos reutilizáveis
 const AXES = [{ value: 'x', label: 'X' }, { value: 'y', label: 'Y' }, { value: 'z', label: 'Z' }];
@@ -350,6 +351,38 @@ P.mate = {
   ] }],
 };
 
+// Articulação (junta cinemática): o corpo gira/desliza em relação ao pai (ou ao chão)
+P.joint = {
+  type: 'joint', prompt: 'Escolha o corpo que se move e clique numa face que define o eixo (furo/pino cilíndrico → rotação; face plana → direção)',
+  defaults: () => ({ kind: 'revolute', body: app.selectedBody || bodyNames()[0] || '', parent: '', ref: null, angle: 0, distance: 0, min: '', max: '', min2: '', max2: '' }),
+  fromFeature: (f) => ({ kind: f.kind || 'revolute', body: f.body, parent: f.parent || '', ref: f.ref || null, angle: f.angle ?? 0, distance: f.distance ?? 0, min: f.min ?? '', max: f.max ?? '', min2: f.min2 ?? '', max2: f.max2 ?? '', axis: f.axis, origin: f.origin }),
+  valid: (s) => !!s.body && (s.kind === 'rigid' || !!s.ref || !!s.axis) && s.parent !== s.body,
+  toFeature: (s) => ({
+    type: 'joint', kind: s.kind, body: s.body, ...(s.parent ? { parent: s.parent } : {}),
+    ...(s.ref ? { ref: { body: s.ref.body, type: s.ref.type, near: s.ref.near } } : s.axis ? { axis: s.axis, origin: s.origin || [0, 0, 0] } : {}),
+    ...(s.kind === 'revolute' || s.kind === 'cylindrical' ? { angle: s.angle } : {}),
+    ...(s.kind === 'slider' || s.kind === 'cylindrical' ? { distance: s.distance } : {}),
+    ...(s.min !== '' ? { min: s.min } : {}), ...(s.max !== '' ? { max: s.max } : {}),
+    ...(s.kind === 'cylindrical' && s.min2 !== '' ? { min2: s.min2 } : {}), ...(s.kind === 'cylindrical' && s.max2 !== '' ? { max2: s.max2 } : {}),
+  }),
+  sections: [
+    { title: 'Tipo', fields: [{ key: 'kind', label: 'Movimento', type: 'segmented', labels: true, rerender: true, options: [{ value: 'revolute', label: 'Rotação' }, { value: 'slider', label: 'Deslizante' }, { value: 'cylindrical', label: 'Cilíndrica' }, { value: 'rigid', label: 'Rígida' }] }] },
+    { title: 'Corpos', fields: [
+      { key: 'body', label: 'Corpo que se move', type: 'select', options: () => bodyNames() },
+      { key: 'parent', label: 'Preso a', type: 'select', options: (a, s) => [{ value: '', label: 'Chão (fixo)' }, ...bodyNames().filter((b) => b !== s.body).map((b) => ({ value: b, label: b }))] },
+    ] },
+    { title: 'Eixo', show: (s) => s.kind !== 'rigid', fields: [
+      facePick({ key: 'ref', label: 'Face do eixo', multiple: false, bodyKey: null, prompt: 'Clique na face cilíndrica (furo, pino) ou plana que define o eixo do movimento' }),
+    ] },
+    { title: 'Posição', show: (s) => s.kind !== 'rigid', fields: [
+      { key: 'angle', label: 'Ângulo', type: 'expr', unit: '°', show: (s) => s.kind === 'revolute' || s.kind === 'cylindrical' },
+      { key: 'distance', label: 'Distância', type: 'expr', unit: 'mm', show: (s) => s.kind === 'slider' || s.kind === 'cylindrical' },
+      { key: 'min', label: 'Limite mínimo', type: 'expr', unit: '', placeholder: 'sem limite' },
+      { key: 'max', label: 'Limite máximo', type: 'expr', unit: '', placeholder: 'sem limite' },
+    ] },
+  ],
+};
+
 const primitive = (type, fields, defaults) => ({
   type, prompt: 'Defina as dimensões e a posição',
   defaults: () => ({ ...defaults, at: [0, 0, 0], ...outDefaults(), operation: 'new' }),
@@ -424,7 +457,7 @@ const reg = (c) => { COMMANDS[c.id] = c; };
   ['draft', 'Saída', 'draft', P.draft], ['push_pull', 'Pressionar/Puxar', 'pushpull', P.push_pull, 'Q'], ['boolean', 'Combinar', 'combine', P.boolean],
   ['transform', 'Mover corpo', 'move', P.transform, 'Shift+M'], ['mirror', 'Espelhar', 'mirror', P.mirror], ['pattern_linear', 'Retangular', 'patternRect', P.pattern_linear],
   ['pattern_circular', 'Circular', 'patternCirc', P.pattern_circular], ['split', 'Dividir', 'split', P.split], ['offset_body', 'Espessar', 'offset', P.offset_body],
-  ['mate', 'Junta', 'mate', P.mate, 'J'], ['box', 'Caixa', 'box', P.box], ['cylinder', 'Cilindro', 'cylinder', P.cylinder], ['sphere', 'Esfera', 'sphere', P.sphere],
+  ['mate', 'Junta', 'mate', P.mate, 'J'], ['joint', 'Articulação', 'joint', P.joint], ['box', 'Caixa', 'box', P.box], ['cylinder', 'Cilindro', 'cylinder', P.cylinder], ['sphere', 'Esfera', 'sphere', P.sphere],
   ['torus', 'Toro', 'torus', P.torus], ['cone', 'Cone', 'cone', P.cone], ['import_step', 'Importar STEP', 'importStep', P.import_step],
   ['measure', 'Medir', 'measure', MEASURE, 'M'], ['section', 'Vista de corte', 'section', SECTION],
 ].forEach(([id, label, ic, panel, key]) => reg(panelCmd(id, label, ic, panel, key)));
@@ -435,10 +468,18 @@ simple('new', 'Novo', 'new', () => D.newDocument(), { key: 'Ctrl+N' });
 simple('open', 'Abrir', 'open', () => D.openDocument(), { key: 'Ctrl+O' });
 simple('save', 'Salvar', 'save', () => D.saveDocument(), { key: 'Ctrl+S' });
 simple('saveAs', 'Salvar como', 'saveAs', () => D.saveDocument(true));
-simple('undo', 'Desfazer', 'undo', () => rpc('undo').catch((e) => toast(e.message, 'warn')), { key: 'Ctrl+Z' });
-simple('redo', 'Refazer', 'redo', () => rpc('redo').catch((e) => toast(e.message, 'warn')), { key: 'Ctrl+Y' });
+// Desfazer/Refazer: no esboço, um traço de cada vez; com um painel aberto, Desfazer
+// cancela o comando (as pré-visualizações não são etapas); fora disso, o histórico do documento.
+function undoCmd(redo) {
+  if (app.sketching) return redo ? SK.redo() : SK.undo();
+  if (activePanel()) { if (!redo) { activePanel().cancel(); toast('Comando cancelado.'); } return; }
+  return rpc(redo ? 'redo' : 'undo').then((label) => label && toast(`${redo ? 'Refeito' : 'Desfeito'}: ${label}`)).catch((e) => toast(e.message, 'warn'));
+}
+simple('undo', 'Desfazer', 'undo', () => undoCmd(false), { key: 'Ctrl+Z' });
+simple('redo', 'Refazer', 'redo', () => undoCmd(true), { key: 'Ctrl+Y' });
 simple('rebuild', 'Reconstruir tudo', 'rebuild', () => D.rebuildAll());
-simple('importMesh', 'Importar STL/OBJ', 'import', () => D.importMesh());
+simple('importMesh', 'Importar malha', 'import', () => D.importFile(null));
+simple('importAny', 'Importar…', 'import', () => D.importFile(null), { key: 'Ctrl+I' });
 simple('exportDialog', 'Exportar…', 'export', () => D.exportDialog(), { key: 'Ctrl+E' });
 simple('exportStep', 'STEP', 'stepFile', () => D.exportAs('step'));
 simple('exportStl', 'STL', 'stlFile', () => D.exportAs('stl'));
@@ -448,6 +489,9 @@ simple('exportObj', 'OBJ', 'objFile', () => D.exportAs('obj'));
 simple('drawing', 'Desenho técnico', 'drawing', () => D.drawingDialog());
 simple('iprops', 'Propriedades físicas', 'iprops', () => D.ipropsDialog());
 simple('interference', 'Interferência', 'interference', () => D.interferenceDialog());
+simple('motionStudy', 'Estudo de movimento', 'motion', () => SIM.motionDialog());
+simple('stressStudy', 'Análise de tensão', 'stress', () => SIM.stressDialog());
+simple('clearStress', 'Limpar resultado', 'close', () => SIM.clearStress());
 simple('printCheck', 'Verificar impressão 3D', 'print3d', () => D.printDialog());
 simple('bom', 'Lista de materiais', 'bom', () => D.bomDialog());
 simple('params', 'Parâmetros', 'params', () => D.paramsDialog(), { key: 'Ctrl+Shift+P' });
@@ -486,6 +530,27 @@ simple('sk_dimension', 'Cota', 'dimension', () => SK.tool('dimension'), { key: '
 simple('sk_autoDims', 'Cotas automáticas', 'dimension', () => { SK.toggleAutoDims(); saveSettings(); }, { sketch: true });
 simple('sk_construction', 'Construção', 'construction', () => SK.toggleConstruction(), { sketch: true });
 simple('sk_delete', 'Excluir', 'delete', () => SK.deleteSelection(), { key: 'Delete', sketch: true });
+simple('sk_eraser', 'Borracha', 'eraser', () => SK.tool('eraser'), { key: 'B', sketch: true });
+simple('sk_trim', 'Aparar', 'trim', () => SK.tool('trim'), { key: 'X', sketch: true });
+// fora do esboço: Delete exclui o recurso selecionado no navegador ou o corpo selecionado
+simple('deleteSelected', 'Excluir seleção', 'delete', async () => {
+  try {
+    if (app.selectedFeature) { const n = app.selectedFeature; await rpc('delete_feature', { name: n }); app.selectedFeature = null; toast(`${n} excluído — Ctrl+Z desfaz`); return; }
+    if (app.selectedBody) { const n = app.selectedBody; await rpc('add_feature', { feature: { type: 'delete_body', body: n } }); app.selectedBody = null; app.vp.setSelection([]); toast(`${n} excluído — Ctrl+Z desfaz`); return; }
+    toast('Selecione um corpo na tela ou um recurso no navegador para excluir.', 'warn');
+  } catch (e) { toast(e.message, 'err'); }
+}, { key: 'Delete' });
+simple('eraser3d', 'Borracha', 'eraser', () => {
+  // como a borracha do SketchUp, mas para sólidos: cada clique apaga um corpo (Ctrl+Z desfaz)
+  app.vp.hoverFilter = { faces: true };
+  setPrompt('Borracha: clique num corpo para apagá-lo (Ctrl+Z desfaz) · Esc termina', true);
+  app.oneShotPick = async (e) => {
+    const hit = app.vp.pick(e, { faces: true });
+    if (!hit) return;
+    await rpc('add_feature', { feature: { type: 'delete_body', body: hit.body } }).catch((er) => toast(er.message, 'err'));
+    toast(`${hit.body} apagado — Ctrl+Z desfaz`);
+  };
+});
 for (const [id, label] of [['coincident', 'Coincidente'], ['horizontal', 'Horizontal'], ['vertical', 'Vertical'], ['parallel', 'Paralela'], ['perpendicular', 'Perpendicular'], ['tangent', 'Tangente'], ['equal', 'Igual'], ['fix', 'Fixa'], ['concentric', 'Concêntrica'], ['symmetric', 'Simétrica'], ['midpoint', 'Ponto médio']]) simple(`sk_${id}`, label, id, () => SK.constraintTool(id), { sketch: true });
 simple('sk_showConstraints', 'Mostrar restrições', 'eye', () => SK.toggleGlyphs(), { sketch: true });
 
@@ -504,10 +569,27 @@ export function runCommand(id) {
   return c.run();
 }
 
+/** Painel de um recurso OpenSCAD: as variáveis do script viram campos (aceitam parâmetros do documento). */
+function scadPanel(f) {
+  const names = Object.keys(f.vars || {});
+  return {
+    type: 'import_scad', title: 'OpenSCAD', prompt: 'Mude as variáveis do script: o modelo é recalculado. Aceitam números, parâmetros e expressões.',
+    defaults: () => ({}),
+    fromFeature: (x) => ({ separate: !!x.separate, ...Object.fromEntries(names.map((n) => [`v_${n}`, x.vars[n]])) }),
+    valid: () => true,
+    toFeature: (s) => ({ type: 'import_scad', file: f.file, body: f.body, ...(s.separate ? { separate: true } : {}), vars: Object.fromEntries(names.map((n) => [n, s[`v_${n}`]])) }),
+    sections: [
+      { title: `Variáveis de ${f.file.split(/[\\/]/).pop()}`, fields: names.length ? names.map((n) => ({ key: `v_${n}`, label: n, type: 'expr' })) : [{ key: 'none', label: 'O script não tem variáveis numéricas no nível superior', type: 'info' }] },
+      { title: 'Saída', fields: [{ key: 'separate', label: 'Um corpo para cada objeto de nível superior', type: 'toggle' }] },
+    ],
+  };
+}
+
 export function editFeature(name) {
   const f = app.state.features.find((x) => x.name === name);
   if (!f) return;
   if (f.type === 'sketch') return SK.editSketch(name);
+  if (f.type === 'import_scad') return openPanel(scadPanel(f), { edit: name });
   const cmdId = EDIT_CMD[f.type];
   if (cmdId && COMMANDS[cmdId]?.panel) return openPanel(COMMANDS[cmdId].panel, { edit: name });
   return D.jsonEditDialog(name);

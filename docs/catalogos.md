@@ -32,8 +32,12 @@
 | `pattern_circular` | Padrão circular | PadrãoCirc |
 | `split` | Dividir corpo | Divisão |
 | `mate` | Junta de montagem | Junta |
+| `joint` | Junta | Articulação |
 | `import_step` | Importar STEP | STEP |
 | `import_mesh` | Importar malha | Importação |
+| `import_brep` | Importar B-rep | BRep |
+| `import_fcstd` | Importar FreeCAD | FreeCAD |
+| `import_scad` | Importar OpenSCAD | OpenSCAD |
 | `appearance` | Aparência/Material | Aparência |
 | `delete_body` | Remover corpo | Remover |
 | `rename_body` | Renomear corpo | Renomear |
