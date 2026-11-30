@@ -11,7 +11,7 @@ export const app = {
   originPinned: false,
   sketching: null, // sessão de esboço ativa
   lastCommand: null,
-  settings: { theme: 'light', style: 'shadedEdges', projection: 'persp', gridSnap: true, showConstraints: true, showSketches: true, quality: 'normal', ...saved },
+  settings: { theme: 'auto', style: 'shadedEdges', projection: 'persp', gridSnap: true, showConstraints: true, showSketches: true, quality: 'normal', ...saved },
   cache: new Map(),
 };
 

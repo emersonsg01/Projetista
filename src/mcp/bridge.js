@@ -36,7 +36,7 @@ export class RemoteStudio {
 
   run(cmd, args = {}, source = 'claude') {
     return new Promise((resolve, reject) => {
-      if (this.ws.readyState !== 1) return reject(new Error('O app Projetista foi fechado'));
+      if (this.ws.readyState !== 1) return reject(new Error('O app Tesseract CAD foi fechado'));
       const id = this.next++;
       this.pending.set(id, { resolve, reject });
       this.ws.send(JSON.stringify({ id, cmd, args, source }));

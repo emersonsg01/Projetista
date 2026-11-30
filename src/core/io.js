@@ -90,7 +90,7 @@ export function toSTL(bodies) {
   const parts = bodies.map((b) => meshArrays(b.m));
   const ntri = parts.reduce((s, p) => s + p.tri.length / 3, 0);
   const buf = Buffer.alloc(84 + ntri * 50);
-  buf.write('Projetista STL', 0, 'latin1');
+  buf.write('Tesseract CAD STL', 0, 'latin1');
   buf.writeUInt32LE(ntri, 80);
   let o = 84;
   for (const { pos, tri } of parts) {
@@ -108,7 +108,7 @@ export function toSTL(bodies) {
 }
 
 export function toOBJ(bodies) {
-  let s = '# Projetista OBJ\n', base = 1;
+  let s = '# Tesseract CAD OBJ\n', base = 1;
   for (const b of bodies) {
     const { pos, tri } = meshArrays(b.m);
     s += `o ${b.name}\n`;
@@ -156,7 +156,7 @@ export function to3MF(bodies) {
     objs += `<object id="${i + 2}" name="${esc(b.name)}" type="model" pid="1" pindex="${i}"><mesh><vertices>${v}</vertices><triangles>${t}</triangles></mesh></object>`;
     items += `<item objectid="${i + 2}"/>`;
   });
-  const model = `<?xml version="1.0" encoding="UTF-8"?><model unit="millimeter" xml:lang="pt-BR" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><metadata name="Application">Projetista</metadata><resources><basematerials id="1">${mats}</basematerials>${objs}</resources><build>${items}</build></model>`;
+  const model = `<?xml version="1.0" encoding="UTF-8"?><model unit="millimeter" xml:lang="pt-BR" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><metadata name="Application">Tesseract CAD</metadata><metadata name="Designer">Tesseract Studio / Emerson de Souza Gonçalves</metadata><resources><basematerials id="1">${mats}</basematerials>${objs}</resources><build>${items}</build></model>`;
   return zip([
     ['[Content_Types].xml', Buffer.from('<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>')],
     ['_rels/.rels', Buffer.from('<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>')],
@@ -188,7 +188,7 @@ export function toGLB(bodies) {
     nodes.push({ name: b.name, mesh: i });
   });
   const bin = Buffer.concat(bins);
-  const json = { asset: { version: '2.0', generator: 'Projetista' }, scene: 0, scenes: [{ nodes: nodes.map((_, i) => i) }], nodes, meshes, materials, accessors, bufferViews: views, buffers: [{ byteLength: bin.length }] };
+  const json = { asset: { version: '2.0', generator: 'Tesseract CAD' }, scene: 0, scenes: [{ nodes: nodes.map((_, i) => i) }], nodes, meshes, materials, accessors, bufferViews: views, buffers: [{ byteLength: bin.length }] };
   let jb = Buffer.from(JSON.stringify(json));
   jb = Buffer.concat([jb, Buffer.alloc((4 - (jb.length % 4)) % 4, 0x20)]);
   const h = Buffer.alloc(12); h.writeUInt32LE(0x46546c67, 0); h.writeUInt32LE(2, 4); h.writeUInt32LE(12 + 8 + jb.length + 8 + bin.length, 8);

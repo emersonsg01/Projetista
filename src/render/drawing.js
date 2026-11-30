@@ -138,7 +138,7 @@ ${out.join('\n')}
 <text x="${tb.x + 3}" y="${tb.y + 28}" class="tb">Unidades: mm · Tolerância geral ISO 2768-m</text>
 <text x="${tb.x + 93}" y="${tb.y + 18}" class="tb">Escala: ${scaleTxt} · Folha ${sheet.name}</text>
 <text x="${tb.x + 93}" y="${tb.y + 23}" class="tb">${first ? '1º diedro (ABNT)' : '3º diedro (ANSI)'}</text>
-<text x="${tb.x + 93}" y="${tb.y + 28}" class="tb">${date} · Projetista CAD</text>
+<text x="${tb.x + 93}" y="${tb.y + 28}" class="tb">${date} · Tesseract CAD</text>
 ${sym}
 </g></svg>`;
 }

@@ -489,6 +489,7 @@ simple('exportObj', 'OBJ', 'objFile', () => D.exportAs('obj'));
 simple('drawing', 'Desenho técnico', 'drawing', () => D.drawingDialog());
 simple('iprops', 'Propriedades físicas', 'iprops', () => D.ipropsDialog());
 simple('interference', 'Interferência', 'interference', () => D.interferenceDialog());
+simple('about', 'Sobre o Tesseract CAD', 'app', () => D.aboutDialog());
 simple('motionStudy', 'Estudo de movimento', 'motion', () => SIM.motionDialog());
 simple('stressStudy', 'Análise de tensão', 'stress', () => SIM.stressDialog());
 simple('clearStress', 'Limpar resultado', 'close', () => SIM.clearStress());

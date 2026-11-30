@@ -2,7 +2,7 @@
 
 # Referência do servidor MCP
 
-Servidor `projetista` versão 1.3.0. Transporte: stdio. 22 ferramentas, 1 prompt(s), 1 recurso(s).
+Servidor `tesseract-cad` versão 1.4.0. Transporte: stdio. 22 ferramentas, 1 prompt(s), 1 recurso(s).
 
 Como configurar o Claude: veja [manual-do-usuario.md](manual-do-usuario.md#13-claude-e-o-servidor-mcp).
 
@@ -224,7 +224,7 @@ Gera desenho técnico SVG por remoção EXATA de linhas ocultas (HLR): vistas fr
 
 ## import_file
 
-Importa um arquivo de outro programa no documento: STEP/IGES/BREP/FCStd (FreeCAD) viram corpos B-rep exatos (IGES usa o FreeCAD instalado); DXF/SVG viram esboços editáveis no plano XY; .scad (OpenSCAD) vira recurso paramétrico com as variáveis do script; STL/OBJ/3MF/PLY/OFF/GLB viram sólidos. Arquivo .projetista é aberto.
+Importa um arquivo de outro programa no documento: STEP/IGES/BREP/FCStd (FreeCAD) viram corpos B-rep exatos (IGES usa o FreeCAD instalado); DXF/SVG viram esboços editáveis no plano XY; .scad (OpenSCAD) vira recurso paramétrico com as variáveis do script; STL/OBJ/3MF/PLY/OFF/GLB viram sólidos. Arquivo .tcad (ou .projetista, da versão anterior) é aberto.
 
 | Parâmetro | Tipo | Obrigatório | Descrição |
 |---|---|---|---|
@@ -286,5 +286,5 @@ Argumentos: `descricao` (obrigatório) — O que deve ser projetado
 
 | URI | Nome | Tipo |
 |---|---|---|
-| `projetista://referencia` | Referência de modelagem | text/markdown |
+| `tesseract-cad://referencia` | Referência de modelagem | text/markdown |
 

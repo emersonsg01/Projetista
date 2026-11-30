@@ -1,7 +1,7 @@
 // Interpretador da linguagem OpenSCAD (subconjunto amplo): variáveis, módulos, funções,
 // for/if/let, listas por compreensão, include/use e os módulos nativos de sólidos, 2D,
 // transformações, booleanas e extrusões. A geometria é feita por um "backend" (o kernel
-// B-rep exato do Projetista), então cilindros e esferas saem exatos, não facetados.
+// B-rep exato do Tesseract CAD), então cilindros e esferas saem exatos, não facetados.
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -241,7 +241,7 @@ class Scope {
 export function runScad(file, G, { vars = {}, warn = () => {} } = {}) {
   const loaded = new Set();
   const root = new Scope();
-  // variáveis passadas pelo Projetista substituem as do script (como "openscad -D")
+  // variáveis passadas pelo Tesseract CAD substituem as do script (como "openscad -D")
   const overrides = new Set(Object.keys(vars));
   for (const [k, v] of Object.entries(vars)) root.vars.set(k, v);
   for (const [k, v] of Object.entries({ $fn: 0, $fa: 12, $fs: 2, $t: 0, PI: Math.PI })) if (!root.vars.has(k)) root.vars.set(k, v);

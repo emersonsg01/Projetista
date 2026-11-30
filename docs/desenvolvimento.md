@@ -19,7 +19,7 @@ npm install
 | `npm test` | Núcleo paramétrico com verificações analíticas, kernel exato e API da interface |
 | `npm run docs` | Regenera `docs/referencia-mcp.md`, `docs/referencia-de-modelagem.md`, `docs/catalogos.md` e `THIRD_PARTY_NOTICES.md` |
 | `npm run icon` | Regenera `build/icon.png` |
-| `npm run dist` | Gera `dist/Projetista-Setup-<versão>.exe` |
+| `npm run dist` | Gera `dist/Tesseract-CAD-Setup-<versão>.exe` |
 
 Outros testes:
 
@@ -29,14 +29,14 @@ Outros testes:
 | `node tests/handover.mjs` | Passagem de controle do kernel entre MCP e app (e retomada ao fechar o app) |
 | `PROJETISTA_PORT=<porta> LOAD_EXAMPLE=1 node tests/export-check.mjs <pasta>` | Exportação em todos os formatos, extensões, subpastas e mensagens de erro (com um kernel rodando na porta) |
 | `node tests/mcp-e2e.mjs` | MCP ponta a ponta (imagens em `tests/out/`). Com `PROJETISTA_PORT=7777` e o app aberto, testa o modo ponte |
-| `node tests/mcp-exe.mjs dist/win-unpacked/Projetista.exe` | MCP pelo executável empacotado |
+| `node tests/mcp-exe.mjs "dist/win-unpacked/TesseractCAD.exe"` | MCP pelo executável empacotado |
 | `node tests/desktop-shot.mjs <png> [expressão]` | Captura a janela do app aberto com `--remote-debugging-port=9223` |
 
 ## Variáveis de ambiente
 
 | Variável | Padrão | Efeito |
 |---|---|---|
-| `PROJETISTA_HOME` | `workspace/` (dev) ou `Documentos\Projetista` (app) | Pasta de projetos e do salvamento automático |
+| `PROJETISTA_HOME` | `workspace/` (dev) ou `Documentos\Tesseract CAD` (app) | Pasta de projetos e do salvamento automático |
 | `PROJETISTA_PORT` | `7777` | Porta HTTP/WebSocket |
 | `PROJETISTA_WORKERS` | núcleos − 2 | Tamanho máximo do pool |
 | `PROJETISTA_THREADS` | ligado | `0` usa o OpenCascade sem pthreads no processo principal |
@@ -71,7 +71,7 @@ painel. Atalhos em `key` entram sozinhos no mapa de teclado. Comandos do esboço
 ## Depuração
 
 - App desktop: F12 abre as ferramentas de desenvolvedor e Ctrl+Shift+R recarrega a interface.
-- O log do backend fica em `Documentos\Projetista\projetista.log`.
+- O log do backend fica em `Documentos\Tesseract CAD\tesseract-cad.log`.
 - Para inspecionar a janela do app por scripts, abra-o com `--remote-debugging-port=9223` e use
   `tests/desktop-shot.mjs`.
 

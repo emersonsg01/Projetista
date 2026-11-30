@@ -50,14 +50,14 @@ export function motionDialog() {
       b.group.matrixAutoUpdate = false;
       if (m) b.group.matrix.fromArray(m); else b.group.matrix.identity();
       b.group.matrixWorldNeedsUpdate = true;
-      tint(b, hits.has(name) ? 0xc92a2a : null);
+      tint(b, hits.has(name) ? 0xa8423d : null);
     }
     const vals = Object.entries(fr.values).map(([n, v]) => `${n} = ${fmt(v, 1)}${rows.find((r) => r.j.name === n)?.unit || ''}`).join(' · ');
     const cs = study.collisions.filter((c) => c.frame === k && !c.persistent);
     const moving = study.collisions.some((c) => !c.persistent);
     info.innerHTML = '';
-    info.append(h('div', {}, vals), cs.length ? h('div', { style: 'color:#c92a2a;font-weight:600' }, `⚠ Colisão: ${cs.map((c) => `${c.a} × ${c.b} (${fmt(c.volume, 3)} mm³)`).join(', ')}`) : h('div', { style: 'color:#2b8a3e' }, moving ? 'Sem colisão nesta posição' : 'Nenhuma colisão durante o movimento'));
-    if (study.persistent?.length) info.append(h('div', { style: 'color:#e67700' }, `Interferência fixa (em todas as posições): ${study.persistent.map(([a, b]) => `${a} × ${b}`).join(', ')} — falta um furo ou folga?`));
+    info.append(h('div', {}, vals), cs.length ? h('div', { style: 'color:var(--err);font-weight:600' }, `⚠ Colisão: ${cs.map((c) => `${c.a} × ${c.b} (${fmt(c.volume, 3)} mm³)`).join(', ')}`) : h('div', { style: 'color:var(--ok)' }, moving ? 'Sem colisão nesta posição' : 'Nenhuma colisão durante o movimento'));
+    if (study.persistent?.length) info.append(h('div', { style: 'color:var(--warn)' }, `⚠ Interferência fixa (em todas as posições): ${study.persistent.map(([a, b]) => `${a} × ${b}`).join(', ')} — falta um furo ou folga?`));
   };
   const stop = () => { if (anim) cancelAnimationFrame(anim.raf); anim = null; playBtn.textContent = '▶ Reproduzir'; };
   const play = () => {
@@ -172,10 +172,11 @@ function refined(geo, target, cap = 400000) {
   return g;
 }
 
-/** Cor do mapa (azul → ciano → verde → amarelo → vermelho), como nos programas de simulação. */
+/** Escala do mapa: sequencial da paleta (claro = valor baixo, escuro = alto). */
 function ramp(t) {
   t = Math.max(0, Math.min(1, t));
-  const stops = [[0, [0.13, 0.25, 0.85]], [0.25, [0.1, 0.75, 0.95]], [0.5, [0.2, 0.8, 0.25]], [0.75, [1, 0.85, 0.1]], [1, [0.9, 0.12, 0.1]]];
+  const hx = (c) => [((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255];
+  const stops = [[0, hx(0xEEF2F6)], [0.25, hx(0xC9D6E5)], [0.5, hx(0x7A96B8)], [0.75, hx(0x425C7A)], [1, hx(0x1C2733)]];
   for (let i = 1; i < stops.length; i++) if (t <= stops[i][0]) { const [a, ca] = stops[i - 1], [b, cb] = stops[i], u = (t - a) / (b - a); return ca.map((c, k) => c + (cb[k] - c) * u); }
   return stops.at(-1)[1];
 }
@@ -233,7 +234,8 @@ function paint(r, { deform = 0, field = 'vm' } = {}) {
   for (let i = 0; i < pos.count; i++) {
     const p = [r.basePos[3 * i], r.basePos[3 * i + 1], r.basePos[3 * i + 2]];
     S(field === 'vm' ? vm : r.um, 1, p, tmp);
-    const c = ramp((tmp[0] - lo) / (hi - lo || 1));
+    const over = field === 'vm' && r.yield && tmp[0] > r.yield;
+    const c = over ? [0xA8 / 255, 0x42 / 255, 0x3D / 255] : ramp((tmp[0] - lo) / (hi - lo || 1));
     // cores de vértice são lineares no three.js: converte do sRGB da escala
     col[3 * i] = c[0] ** 2.2; col[3 * i + 1] = c[1] ** 2.2; col[3 * i + 2] = c[2] ** 2.2;
     if (deform) S(disp, 3, p, uu); else uu[0] = uu[1] = uu[2] = 0;
@@ -250,7 +252,8 @@ function paint(r, { deform = 0, field = 'vm' } = {}) {
   r.legend = h('div', { class: 'fea-legend' },
     h('b', {}, field === 'vm' ? 'Tensão de von Mises' : 'Deslocamento'),
     h('div', { class: 'fea-bar' }, h('div', { class: 'fea-grad' }), h('div', { class: 'fea-ticks' }, ...ticks.map((t) => h('span', {}, `${fmt(t, t < 10 ? 3 : 1)} ${unit}`)))),
-    field === 'vm' && r.yield ? h('div', { class: 'muted' }, `escoamento do material: ${fmt(r.yield, 0)} MPa`) : '');
+    field === 'vm' && r.yield ? h('div', { class: 'muted' }, `escoamento do material: ${fmt(r.yield, 0)} MPa`) : '',
+    field === 'vm' && r.yield && r.maxVonMises > r.yield ? h('div', { class: 'fea-over' }, '⚠ vermelho = acima do escoamento') : '');
   app.vp.el.append(r.legend);
 }
 
@@ -345,13 +348,13 @@ export function stressDialog() {
             h('div', { class: 'fea-res' },
               h('div', {}, 'Tensão máxima (von Mises)'), h('b', {}, `${fmt(r.maxVonMises, 2)} MPa`),
               h('div', {}, 'Deslocamento máximo'), h('b', {}, `${fmt(r.maxDisplacement, 4)} mm`),
-              h('div', {}, 'Fator de segurança'), h('b', { style: `color:${sf < 1 ? '#c92a2a' : sf < 2 ? '#e67700' : '#2b8a3e'}` }, sf ? `${fmt(sf, 2)} ${sf < 1 ? '— a peça escoa/quebra' : sf < 2 ? '— margem pequena' : '— seguro'}` : '—'),
+              h('div', {}, 'Fator de segurança'), h('b', { style: `color:${sf < 1 ? 'var(--err)' : sf < 2 ? 'var(--warn)' : 'var(--ok)'}` }, sf ? `${fmt(sf, 2)} ${sf < 1 ? '— a peça escoa/quebra' : sf < 2 ? '— margem pequena' : '— seguro'}` : '—'),
               h('div', {}, 'Reação nos apoios'), h('b', {}, `${fmt(Math.hypot(...r.reaction), 1)} N`),
               h('div', {}, 'Malha'), h('span', {}, `${r.elements.toLocaleString('pt-BR')} elementos de ${fmt(r.grid.h, 3)} mm · ${r.iterations} iterações · ${fmt((performance.now() - t0) / 1000, 1)} s`)),
             h('div', { class: 'fea-row' }, 'Mostrar ', showSel), h('div', { class: 'fea-row' }, 'Deformação exagerada ', deform),
             h('div', { class: 'muted', style: 'font-size:11px' }, 'Estimativa linear-elástica com malha de voxels: ótima para comparar versões e achar pontos críticos; cantos vivos concentram tensão. Para certificação, valide com um software de simulação dedicado.'));
           if (r.warnings?.length) for (const w of r.warnings) toast(w, 'warn');
-        } catch (e) { out.innerHTML = ''; out.append(h('div', { style: 'color:#c92a2a' }, e.message)); }
+        } catch (e) { out.innerHTML = ''; out.append(h('div', { style: 'color:var(--err)' }, `⚠ ${e.message}`)); }
       } },
       { label: 'Limpar resultado', action: () => { clearStress(); out.innerHTML = ''; refresh(); } },
       { label: 'Fechar', action: ({ close }) => close() },

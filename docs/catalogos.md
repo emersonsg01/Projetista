@@ -48,8 +48,8 @@ Detalhes de cada campo: [referencia-de-modelagem.md](referencia-de-modelagem.md)
 
 | Material | Densidade (g/cm³) | Preço aprox. (R$/kg) | Classe | Cor padrão |
 |---|---|---|---|---|
-| PLA | 1.24 | 120 | polímero (impressão 3D) | `#4f8cff` |
-| PETG | 1.27 | 130 | polímero (impressão 3D) | `#3fbfa0` |
+| PLA | 1.24 | 120 | polímero (impressão 3D) | `#7A96B8` |
+| PETG | 1.27 | 130 | polímero (impressão 3D) | `#9DB4D1` |
 | ABS | 1.04 | 110 | polímero (impressão 3D) | `#e0e0e0` |
 | ASA | 1.07 | 150 | polímero (impressão 3D) | `#d8d8d8` |
 | TPU | 1.21 | 180 | elastômero (impressão 3D) | `#333333` |

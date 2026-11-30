@@ -1,9 +1,11 @@
-# ◆ Projetista 1.0
+<p align="center"><img src="build/icon.png" width="128" alt="Tesseract CAD"></p>
+
+# Tesseract CAD 1.4
 
 **CAD paramétrico para Windows com kernel B-rep exato (OpenCascade), aceleração por GPU,
 processamento paralelo em todos os núcleos e servidor MCP nativo para o Claude.**
 
-O Projetista junta o fluxo dos CADs profissionais: linha do tempo paramétrica (Fusion 360),
+O Tesseract CAD junta o fluxo dos CADs profissionais: linha do tempo paramétrica (Fusion 360),
 esboços com restrições (FreeCAD Sketcher), assistente de furos e tabelas de configuração
 (SolidWorks/Inventor), empurrar/puxar (SketchUp) e desenho técnico (TechDraw/Inventor Drawing).
 Por cima disso, o **Claude modela, enxerga e valida** a peça pelo MCP, e você acompanha cada passo
@@ -13,9 +15,9 @@ ao vivo na janela do app.
 
 ## Instalação
 
-Rode `dist\Projetista-Setup-1.0.0.exe` (instalador NSIS, ~137 MB). Ele cria atalhos no Menu
-Iniciar e na Área de Trabalho e associa arquivos `.projetista`. Os projetos ficam em
-`Documentos\Projetista`.
+Rode `dist\Tesseract-CAD-Setup-1.4.0.exe` (instalador NSIS, ~137 MB). Ele cria atalhos no Menu
+Iniciar e na Área de Trabalho e associa arquivos `.tcad` (e os `.projetista` antigos). Os projetos ficam em
+`Documentos\Tesseract CAD`.
 
 > O instalador não tem assinatura digital, então o Windows SmartScreen pode avisar
 > "aplicativo não reconhecido". Clique em **Mais informações → Executar assim mesmo**.
@@ -44,9 +46,9 @@ instalação. Com o app instalado no local padrão, fica assim:
 ```json
 {
   "mcpServers": {
-    "projetista": {
-      "command": "C:/Users/<você>/AppData/Local/Programs/Projetista/Projetista.exe",
-      "args": ["C:/Users/<você>/AppData/Local/Programs/Projetista/resources/app/src/cli.js", "mcp"],
+    "tesseract-cad": {
+      "command": "C:/Users/<você>/AppData/Local/Programs/Tesseract CAD/TesseractCAD.exe",
+      "args": ["C:/Users/<você>/AppData/Local/Programs/Tesseract CAD/resources/app/src/cli.js", "mcp"],
       "env": { "ELECTRON_RUN_AS_NODE": "1" }
     }
   }
@@ -80,7 +82,7 @@ em todas as casas decimais e a esfera tem erro de 2e-12 mm³.
 
 ## Uso da máquina
 
-| Recurso | Como o Projetista usa |
+| Recurso | Como o Tesseract CAD usa |
 |---|---|
 | **CPU** | O kernel principal usa a build multithread do OpenCascade (pthreads): a tesselagem roda em paralelo (medido ~2× mais rápida que com 1 thread). Booleanas são chamadas com `SetRunParallel`. Estudos paramétricos e otimização usam um **pool de workers**, um kernel por núcleo (núcleos − 2) |
 | **RAM** | O heap do backend é ¼ da RAM (até 16 GB). Cada worker recebe uma cota proporcional, até 4 GB (limite do WASM 32 bits). Workers ociosos são encerrados após 60 s e a memória volta ao sistema |
@@ -183,7 +185,7 @@ web/        index.html · css/app.css · js/ (main, ribbon, browser, panel, comm
 O REA foi usado para inventariar as instalações do Fusion 360 e do FreeCAD 1.0, sem descompilar
 nada. No Fusion: kernel ASM/ShapeManager, T-Splines, CAM, simulação, desenho, MaterialX e chapas.
 No FreeCAD: Part, PartDesign, Sketcher, TechDraw, Assembly e FEM. Esse mapa definiu quais recursos
-reproduzir. O código do Projetista é original. O Fusion não foi descompilado (a licença da Autodesk
+reproduzir. O código do Tesseract CAD é original. O Fusion não foi descompilado (a licença da Autodesk
 proíbe), e o OpenCascade é uma biblioteca LGPL usada como dependência.
 
 ## Limitações
@@ -209,5 +211,12 @@ npm test                                          # núcleo, kernel exato, API d
 node tests/ui-api.mjs                             # transações, edição de esboço, renomear
 node tests/pool-test.mjs                          # pool paralelo e otimização
 node tests/mcp-e2e.mjs                            # MCP ponta a ponta (imagens em tests/out/)
-node tests/mcp-exe.mjs dist/win-unpacked/Projetista.exe   # MCP pelo executável empacotado
+node tests/mcp-exe.mjs "dist/win-unpacked/TesseractCAD.exe"   # MCP pelo executável empacotado
 ```
+
+## Autoria
+
+Desenvolvido por [Tesseract Studio / Emerson de Souza Gonçalves](https://portifolio-henna-omega.vercel.app/).
+
+O Tesseract CAD se chamava **Projetista** até a versão 1.3. Projetos `.projetista` antigos continuam abrindo, e
+a pasta `Documentos\Projetista` é copiada para `Documentos\Tesseract CAD` na primeira execução (a original é mantida).

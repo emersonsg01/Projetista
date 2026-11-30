@@ -168,7 +168,7 @@ export function readGLB(buf) {
     for (const c of n.children || []) visit(c, W);
   };
   const I = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
-  // glTF é Y para cima e em metros; o Projetista é Z para cima e em mm
+  // glTF é Y para cima e em metros; o Tesseract CAD é Z para cima e em mm
   const Yup = [1000, 0, 0, 0, 0, 0, 1000, 0, 0, -1000, 0, 0, 0, 0, 0, 1];
   const roots = json.scenes?.[json.scene || 0]?.nodes || json.nodes.map((_, i) => i);
   for (const r of roots) visit(r, mulM(Yup, I));
@@ -514,7 +514,7 @@ export function convertWithFreeCAD(file, cacheDir) {
   if (fs.existsSync(out)) return out;
   const exe = findFreeCAD();
   if (!exe) throw new Error(`O formato ${path.extname(file)} precisa do FreeCAD instalado para ser convertido (não encontrado). Instale o FreeCAD ou exporte o arquivo como STEP.`);
-  const script = path.join(os.tmpdir(), `projetista-fc-${process.pid}-${Date.now()}.py`);
+  const script = path.join(os.tmpdir(), `tesseract-fc-${process.pid}-${Date.now()}.py`);
   const fwd = (p) => p.replace(/\\/g, '/');
   fs.writeFileSync(script, [
     'import FreeCAD, Part',
@@ -554,9 +554,9 @@ export function convertWithFreeCAD(file, cacheDir) {
   return out;
 }
 
-/** Tipos de arquivo que o Projetista abre/importa, por categoria (para os diálogos). */
+/** Tipos de arquivo que o Tesseract CAD abre/importa, por categoria (para os diálogos). */
 export const IMPORT_FORMATS = {
-  projeto: ['projetista'],
+  projeto: ['tcad', 'projetista'],
   exato: ['step', 'stp', 'brep', 'brp', 'fcstd', 'iges', 'igs'],
   desenho2d: ['dxf', 'svg'],
   codigo: ['scad'],

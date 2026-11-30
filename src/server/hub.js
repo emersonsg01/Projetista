@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { WORKSPACE } from '../studio.js';
+const PKG = JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.stl': 'model/stl', '.3mf': 'model/3mf', '.glb': 'model/gltf-binary', '.obj': 'text/plain' };
@@ -46,7 +47,7 @@ export function startHub(studio, { port = Number(process.env.PROJETISTA_PORT) ||
       out.on('error', (e) => { res.writeHead(500); res.end(e.message); });
       return;
     }
-    if (p === '/api/info') { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ app: 'projetista', owner, pid: process.pid, workspace: WORKSPACE, gpuRenderer: !!studio.gpuRender })); return; }
+    if (p === '/api/info') { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ app: 'projetista', name: 'Tesseract CAD', version: PKG.version, author: 'Tesseract Studio / Emerson de Souza Gonçalves', owner, pid: process.pid, workspace: WORKSPACE, gpuRenderer: !!studio.gpuRender })); return; }
     if (p === '/api/handover' && req.method === 'POST') {
       // O app desktop assume o kernel: este backend (iniciado pelo MCP) entrega o documento,
       // libera a porta e passa a operar como ponte para o app.
@@ -137,11 +138,11 @@ export function startHub(studio, { port = Number(process.env.PROJETISTA_PORT) ||
 
   return new Promise((resolve) => {
     server.once('error', (e) => {
-      if (!quiet) console.error(`[projetista] interface web não iniciada (${e.code}) — porta ${port} ocupada?`);
+      if (!quiet) console.error(`[tesseract-cad] interface web não iniciada (${e.code}) — porta ${port} ocupada?`);
       resolve(null);
     });
     server.listen(port, '127.0.0.1', () => {
-      if (!quiet) console.error(`[projetista] interface web em http://localhost:${port}`);
+      if (!quiet) console.error(`[tesseract-cad] interface web em http://localhost:${port}`);
       resolve({ server, port, url: `http://localhost:${port}` });
     });
   });

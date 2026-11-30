@@ -9,10 +9,10 @@ const desktop = () => !!window.projetista?.desktop;
 const fileName = (p) => String(p).split(/[\\/]/).pop();
 
 // ---------------------------------------------------------------- arquivos
-// tudo o que o Projetista abre, agrupado como nos diálogos do Windows
+// tudo o que o Tesseract CAD abre, agrupado como nos diálogos do Windows
 export const OPEN_FILTERS = [
-  { name: 'Todos os formatos suportados', extensions: ['projetista', 'json', 'step', 'stp', 'brep', 'brp', 'fcstd', 'iges', 'igs', 'dxf', 'svg', 'scad', 'stl', 'obj', '3mf', 'ply', 'off', 'glb'] },
-  { name: 'Projeto do Projetista', extensions: ['projetista', 'json'] },
+  { name: 'Todos os formatos suportados', extensions: ['tcad', 'projetista', 'json', 'step', 'stp', 'brep', 'brp', 'fcstd', 'iges', 'igs', 'dxf', 'svg', 'scad', 'stl', 'obj', '3mf', 'ply', 'off', 'glb'] },
+  { name: 'Projeto do Tesseract CAD', extensions: ['tcad', 'projetista', 'json'] },
   { name: 'CAD exato (STEP, IGES, BREP, FreeCAD)', extensions: ['step', 'stp', 'iges', 'igs', 'brep', 'brp', 'fcstd'] },
   { name: 'Desenho 2D (DXF, SVG)', extensions: ['dxf', 'svg'] },
   { name: 'OpenSCAD', extensions: ['scad'] },
@@ -47,7 +47,7 @@ export async function newDocument() {
   window.dispatchEvent(new CustomEvent('doc-tab', { detail: 'doc' }));
 }
 export async function openDocument() {
-  const files = (await rpc('list_files')).filter((f) => /\.projetista(\.json)?$/.test(f.file));
+  const files = (await rpc('list_files')).filter((f) => /\.(tcad|projetista)(\.json)?$/.test(f.file));
   const d = dialog({
     id: 'open', title: 'Abrir', iconName: 'open', width: 560,
     body: (b) => {
@@ -61,7 +61,7 @@ export async function openDocument() {
   async function go(p) {
     d.close();
     // outros formatos abrem num documento novo (o arquivo original não é alterado)
-    if (!/\.projetista(\.json)?$|\.json$/i.test(p)) return importFile(p, { newDocument: true });
+    if (!/\.(tcad|projetista)(\.json)?$|\.json$/i.test(p)) return importFile(p, { newDocument: true });
     await rpc('open', { file: p }); app.docFile = p; toast(`Aberto: ${fileName(p)}`); window.dispatchEvent(new CustomEvent('doc-tab', { detail: 'doc' }));
   }
 }
@@ -85,9 +85,9 @@ export async function importFile(p, { newDocument = false } = {}) {
 export async function saveDocument(as = false) {
   let file = app.docFile;
   if (as || !file) {
-    const f = await chooseSave(`${slug(app.state?.name)}.projetista`, ['projetista']);
+    const f = await chooseSave(`${slug(app.state?.name)}.tcad`, ['tcad']);
     if (!f) return;
-    file = /\.projetista(\.json)?$/.test(f) ? f : `${f}.projetista`;
+    file = /\.(tcad|projetista)(\.json)?$/.test(f) ? f : `${f}.tcad`;
   }
   const r = await rpc('save', { file });
   app.docFile = r.file;
@@ -232,14 +232,16 @@ export function backstage() {
     item('export', 'Exportar…', () => exportDialog(), 'STEP, STL, 3MF, OBJ, GLB, SVG'),
     item('drawing', 'Desenho técnico', drawingDialog),
     h('div', { class: 'bs-sep' }),
-    item('iprops', 'iPropriedades', ipropsDialog), item('options', 'Opções', optionsDialog), item('claude', 'Conectar o Claude', claudeDialog));
+    item('iprops', 'iPropriedades', ipropsDialog), item('options', 'Opções', optionsDialog), item('claude', 'Conectar o Claude', claudeDialog),
+    h('div', { class: 'bs-sep' }), item('app', 'Sobre o Tesseract CAD', aboutDialog),
+    h('div', { class: 'bs-sign' }, signature()));
   const right = h('div', { class: 'bs-right' }, h('h2', {}, 'Documentos recentes'), h('div', { class: 'muted' }, 'carregando…'));
   el.append(left, right);
   el.classList.remove('hidden');
   rpc('list_files').then((files) => {
     right.lastChild.remove();
     const list = h('div', { class: 'filelist' });
-    for (const f of files.filter((x) => /\.projetista(\.json)?$/.test(x.file)).slice(0, 14)) list.append(h('div', { class: 'fileitem', onclick: async () => { close(); await rpc('open', { file: f.path }); app.docFile = f.path; window.dispatchEvent(new CustomEvent('doc-tab', { detail: 'doc' })); } }, ico('part'), h('div', {}, h('b', {}, f.file), h('div', { class: 'muted' }, new Date(f.modified).toLocaleString('pt-BR')))));
+    for (const f of files.filter((x) => /\.(tcad|projetista)(\.json)?$/.test(x.file)).slice(0, 14)) list.append(h('div', { class: 'fileitem', onclick: async () => { close(); await rpc('open', { file: f.path }); app.docFile = f.path; window.dispatchEvent(new CustomEvent('doc-tab', { detail: 'doc' })); } }, ico('part'), h('div', {}, h('b', {}, f.file), h('div', { class: 'muted' }, new Date(f.modified).toLocaleString('pt-BR')))));
     if (!list.children.length) list.append(h('div', { class: 'muted' }, 'Nenhum projeto salvo ainda.'));
     right.append(list);
   });
@@ -532,7 +534,7 @@ export function optionsDialog() {
       const chk = (key, on) => { const c = h('input', { type: 'checkbox', checked: !!st[key] }); c.addEventListener('change', () => { st[key] = c.checked; saveSettings(); on?.(c.checked); }); return c; };
       b.append(
         h('h4', {}, 'Aparência'),
-        h('label', { class: 'field' }, h('span', {}, 'Tema'), sel('theme', [['light', 'Claro'], ['dark', 'Escuro']], (v) => applyTheme(v))),
+        h('label', { class: 'field' }, h('span', {}, 'Tema'), sel('theme', [['auto', 'Automático (segue o Windows)'], ['light', 'Claro'], ['dark', 'Escuro']], (v) => applyTheme(v))),
         h('label', { class: 'field' }, h('span', {}, 'Estilo visual'), sel('style', [['shadedEdges', 'Sombreado com arestas'], ['shaded', 'Sombreado'], ['wire', 'Aramado'], ['xray', 'Raio X']], (v) => app.vp.setStyle(v))),
         h('label', { class: 'field' }, h('span', {}, 'Qualidade de exibição'), sel('quality', [['draft', 'Rascunho (0,1 mm)'], ['normal', 'Normal (0,02 mm)'], ['fine', 'Fina (0,005 mm)']], (v) => rpc('set_display_quality', { quality: v }))),
         h('h4', {}, 'Esboço'),
@@ -545,12 +547,43 @@ export function optionsDialog() {
     buttons: [{ label: 'Fechar', primary: true, action: ({ close }) => close() }],
   });
 }
-export function applyTheme(t) {
-  document.documentElement.dataset.theme = t;
-  app.vp.setTheme(t);
-  window.projetista?.setTitleBar?.(t);
+// tema: claro, escuro ou automático (acompanha o modo do Windows e muda junto com ele)
+const darkQuery = window.matchMedia?.('(prefers-color-scheme: dark)');
+export const resolvedTheme = (t = app.settings.theme) => (t === 'auto' || !t ? (darkQuery?.matches ? 'dark' : 'light') : t);
+export function applyTheme(t = app.settings.theme) {
+  const r = resolvedTheme(t);
+  document.documentElement.dataset.theme = r;
+  app.vp.setTheme(r);
+  window.projetista?.setTitleBar?.(r);
+  window.dispatchEvent(new CustomEvent('themechange', { detail: r }));
 }
-export function toggleTheme() { app.settings.theme = app.settings.theme === 'dark' ? 'light' : 'dark'; saveSettings(); applyTheme(app.settings.theme); }
+darkQuery?.addEventListener?.('change', () => { if (app.settings.theme === 'auto' || !app.settings.theme) applyTheme('auto'); });
+export function toggleTheme() { app.settings.theme = resolvedTheme() === 'dark' ? 'light' : 'dark'; saveSettings(); applyTheme(app.settings.theme); }
+
+// ---------------------------------------------------------------- autoria
+export const AUTHOR = 'Tesseract Studio / Emerson de Souza Gonçalves';
+export const AUTHOR_URL = 'https://portifolio-henna-omega.vercel.app/';
+/** Assinatura de autoria (link para o portfólio; no app desktop abre no navegador padrão). */
+export function signature({ prefix = '', year = true } = {}) {
+  const a = h('a', { href: AUTHOR_URL, target: '_blank', rel: 'noopener noreferrer', title: AUTHOR_URL }, AUTHOR);
+  a.addEventListener('click', (e) => { if (desktop() && window.projetista.openExternal) { e.preventDefault(); window.projetista.openExternal(AUTHOR_URL); } });
+  return h('span', { class: 'assinatura' }, prefix, year ? `© ${new Date().getFullYear()} ` : '', a);
+}
+export async function aboutDialog() {
+  const info = await fetch('/api/info').then((r) => r.json()).catch(() => ({}));
+  dialog({
+    id: 'about', title: 'Sobre o Tesseract CAD', iconName: 'app', width: 440,
+    body: (b) => b.append(h('div', { class: 'about' },
+      h('div', { class: 'about-logo', html: icon('app') }),
+      h('h2', {}, 'Tesseract CAD'),
+      h('div', { class: 'ver' }, `Versão ${info.version || ''}`),
+      h('p', {}, 'CAD paramétrico com kernel B-rep exato (OpenCascade), esboço com restrições, montagem, simulação de movimento e de tensão, e servidor MCP para o Claude.'),
+      h('p', { class: 'muted' }, 'Componentes de terceiros e licenças: THIRD_PARTY_NOTICES.md'),
+      signature({ prefix: 'Desenvolvido por ', year: false }),
+      h('div', { class: 'assinatura', style: 'margin-top:4px' }, `© ${new Date().getFullYear()} Tesseract Studio`))),
+    buttons: [{ label: 'Fechar', primary: true, action: ({ close }) => close() }],
+  });
+}
 export function setStyle(s) { app.settings.style = app.vp.style === s ? 'shadedEdges' : s; saveSettings(); app.vp.setStyle(app.settings.style); window.dispatchEvent(new Event('ribbon-refresh')); }
 export function setProjection(p) { app.settings.projection = p; saveSettings(); app.vp.setProjection(p); window.dispatchEvent(new Event('ribbon-refresh')); }
 export function lookAtCommand() {
@@ -610,7 +643,7 @@ export function appearanceDialog(bodyName) {
     body: (b) => {
       const sel = h('select', {}, ...bodyNames().map((n) => h('option', { selected: n === (bodyName || app.selectedBody) }, n)));
       const mat = h('select', {}, h('option', { value: '' }, '(manter)'), ...(app.materials || []).map((m) => h('option', {}, m)));
-      const col = h('input', { type: 'color', value: (app.scene?.bodies.find((x) => x.name === sel.value)?.color) || '#4f8cff' });
+      const col = h('input', { type: 'color', value: (app.scene?.bodies.find((x) => x.name === sel.value)?.color) || '#7A96B8' });
       b.append(h('label', { class: 'field' }, h('span', {}, 'Corpo'), sel), h('label', { class: 'field' }, h('span', {}, 'Material'), mat), h('label', { class: 'field' }, h('span', {}, 'Cor'), col));
       b.apply = () => rpc('add_feature', { feature: { type: 'appearance', body: sel.value, ...(mat.value ? { material: mat.value } : {}), color: col.value } });
       b.applyMat = () => rpc('add_feature', { feature: { type: 'appearance', body: sel.value, material: mat.value } });
@@ -623,13 +656,13 @@ export function appearanceDialog(bodyName) {
 export async function claudeDialog() {
   const info = await rpc('info');
   const cli = info.cli.replace(/\\/g, '/'), exe = info.exe?.replace(/\\/g, '/');
-  const cfg = exe ? { mcpServers: { projetista: { command: exe, args: [cli, 'mcp'], env: { ELECTRON_RUN_AS_NODE: '1' } } } } : { mcpServers: { projetista: { command: 'node', args: [cli, 'mcp'] } } };
-  const code = exe ? `claude mcp add projetista -e ELECTRON_RUN_AS_NODE=1 -- "${exe}" "${cli}" mcp` : `claude mcp add projetista -- node "${cli}" mcp`;
+  const cfg = exe ? { mcpServers: { 'tesseract-cad': { command: exe, args: [cli, 'mcp'], env: { ELECTRON_RUN_AS_NODE: '1' } } } } : { mcpServers: { 'tesseract-cad': { command: 'node', args: [cli, 'mcp'] } } };
+  const code = exe ? `claude mcp add tesseract-cad -e ELECTRON_RUN_AS_NODE=1 -- "${exe}" "${cli}" mcp` : `claude mcp add tesseract-cad -- node "${cli}" mcp`;
   const copy = (t) => navigator.clipboard?.writeText(t).then(() => toast('Copiado'));
   dialog({
-    id: 'claude', title: 'Conectar o Claude ao Projetista', iconName: 'claude', width: 640,
+    id: 'claude', title: 'Conectar o Claude ao Tesseract CAD', iconName: 'claude', width: 640,
     body: h('div', {},
-      h('p', {}, 'O Projetista é um servidor MCP. Com o app aberto, o Claude trabalha neste mesmo documento e as imagens que ele pede são renderizadas pela sua GPU.'),
+      h('p', {}, 'O Tesseract CAD é um servidor MCP. Com o app aberto, o Claude trabalha neste mesmo documento e as imagens que ele pede são renderizadas pela sua GPU.'),
       h('h4', {}, 'Claude Code'), h('pre', { class: 'out' }, code), h('button', { onclick: () => copy(code) }, 'Copiar'),
       h('h4', {}, 'Claude Desktop — claude_desktop_config.json'), h('pre', { class: 'out' }, JSON.stringify(cfg, null, 2)), h('button', { onclick: () => copy(JSON.stringify(cfg, null, 2)) }, 'Copiar'),
       h('p', { class: 'muted' }, 'Depois peça, por exemplo: “Projete um suporte de parede para um roteador de 120×30 mm, imprimível em PETG, e me mostre as vistas.”')),

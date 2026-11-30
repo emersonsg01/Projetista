@@ -1,4 +1,4 @@
-// Projetista — aplicativo desktop.
+// Tesseract CAD — aplicativo desktop (Tesseract Studio / Emerson de Souza Gonçalves).
 // O processo principal sobe o backend (kernel exato + pool de workers) como processo
 // Node separado e abre a interface numa janela com aceleração de GPU dedicada.
 const { app, BrowserWindow, Menu, dialog, shell, ipcMain } = require('electron');
@@ -19,14 +19,20 @@ app.commandLine.appendSwitch('js-flags', `--max-old-space-size=${Math.min(8192, 
 const PORT = Number(process.env.PROJETISTA_PORT) || 7777;
 let port = PORT; // pode mudar se a porta padrão estiver presa por um kernel antigo
 const ROOT = path.join(__dirname, '..');
-const HOME = process.env.PROJETISTA_HOME || path.join(app.getPath('documents'), 'Projetista');
+const HOME = process.env.PROJETISTA_HOME || path.join(app.getPath('documents'), 'Tesseract CAD');
+// primeira execução depois da mudança de nome: copia a pasta antiga (Documentos/Projetista), sem apagá-la
+try {
+  const OLD = path.join(app.getPath('documents'), 'Projetista');
+  if (!process.env.PROJETISTA_HOME && !fs.existsSync(HOME) && fs.existsSync(OLD)) fs.cpSync(OLD, HOME, { recursive: true });
+} catch { /* sem cópia: a pasta nova começa vazia */ }
+const isDoc = (a) => /\.(tcad|projetista)(\.json)?$/i.test(a);
 let backend = null;
 let win = null;
 
 if (!app.requestSingleInstanceLock()) app.quit();
 app.on('second-instance', (_e, argv) => {
   if (win) { if (win.isMinimized()) win.restore(); win.focus(); }
-  const file = argv.find((a) => a.endsWith('.projetista') || a.endsWith('.projetista.json'));
+  const file = argv.find(isDoc);
   if (file) win?.webContents.send('menu', { action: 'open-path', file });
 });
 
@@ -62,7 +68,7 @@ async function startBackend() {
     // nele é preservado e o MCP passa a operar como ponte para este app.
     const r = await request('POST', '/api/handover', 15000);
     if (r?.status === 200 && r.body?.document) {
-      fs.writeFileSync(path.join(HOME, 'autosave.projetista.json'), JSON.stringify(r.body.document));
+      fs.writeFileSync(path.join(HOME, 'autosave.tcad'), JSON.stringify(r.body.document));
       for (let i = 0; i < 50 && (await info()); i++) await sleep(100);
     } else {
       // kernel de versão antiga (sem passagem de controle): o app usa o próprio kernel noutra porta
@@ -77,16 +83,16 @@ async function startBackend() {
     stdio: ['ignore', 'pipe', 'pipe'],
     windowsHide: true,
   });
-  const log = fs.createWriteStream(path.join(HOME, 'projetista.log'), { flags: 'a' });
+  const log = fs.createWriteStream(path.join(HOME, 'tesseract-cad.log'), { flags: 'a' });
   backend.stdout.pipe(log); backend.stderr.pipe(log);
-  backend.on('exit', (code) => { if (code && win) dialog.showErrorBox('Projetista', `O kernel encerrou (código ${code}). Veja ${path.join(HOME, 'projetista.log')}`); });
+  backend.on('exit', (code) => { if (code && win) dialog.showErrorBox('Tesseract CAD', `O kernel encerrou (código ${code}). Veja ${path.join(HOME, 'tesseract-cad.log')}`); });
   for (let i = 0; i < 150; i++) { if ((await info())?.owner === 'app') return; await sleep(100); }
   throw new Error('O kernel não respondeu em 15 s');
 }
 
 async function createWindow() {
   win = new BrowserWindow({
-    width: 1600, height: 950, show: false, backgroundColor: '#e6e8eb', title: 'Projetista',
+    width: 1600, height: 950, show: false, backgroundColor: '#EEF2F6', title: 'Tesseract CAD',
     icon: path.join(ROOT, 'build', 'icon.png'),
     // barra de título integrada: a barra de acesso rápido fica na própria barra da janela
     titleBarStyle: 'hidden', titleBarOverlay: { color: '#e6e8eb', symbolColor: '#1e2228', height: 34 },
@@ -97,16 +103,22 @@ async function createWindow() {
     if (input.type === 'keyDown' && input.key === 'F12') win.webContents.toggleDevTools();
     if (input.type === 'keyDown' && input.control && input.shift && input.key.toLowerCase() === 'r') win.webContents.reload();
   });
+
+  // links externos (target=_blank) vão para o navegador padrão; páginas locais continuam no app
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//i.test(url) && !/^https?:\/\/(localhost|127\.0\.0\.1)/i.test(url)) { shell.openExternal(url); return { action: 'deny' }; }
+    return { action: 'allow' };
+  });
   win.loadFile(path.join(__dirname, 'splash.html'));
-  win.setTitle('Projetista');
+  win.setTitle('Tesseract CAD');
   win.once('ready-to-show', () => { win.maximize(); win.show(); });
   try {
     await startBackend();
     await win.loadURL(`http://localhost:${port}/`);
-    const file = process.argv.find((a) => a.endsWith('.projetista') || a.endsWith('.projetista.json'));
+    const file = process.argv.find(isDoc);
     if (file) win.webContents.once('did-finish-load', () => win.webContents.send('menu', { action: 'open-path', file }));
   } catch (e) {
-    dialog.showErrorBox('Projetista', e.message);
+    dialog.showErrorBox('Tesseract CAD', e.message);
     app.quit();
   }
 }
@@ -132,7 +144,8 @@ ipcMain.handle('title-bar', (_e, theme) => {
   try { win.setTitleBarOverlay({ color: dark ? '#22262c' : '#e6e8eb', symbolColor: dark ? '#dfe3e8' : '#1e2228' }); } catch { /* sem overlay */ }
   win.setBackgroundColor(dark ? '#22262c' : '#e6e8eb');
 });
-ipcMain.handle('open-external', (_e, f) => shell.openPath(f));
+// links (assinatura, documentação) abrem no navegador padrão; arquivos, no programa associado
+ipcMain.handle('open-external', (_e, f) => (/^https?:\/\//i.test(f) ? shell.openExternal(f) : shell.openPath(f)));
 ipcMain.handle('gpu-info', () => app.getGPUInfo('basic'));
 
 app.whenReady().then(createWindow);

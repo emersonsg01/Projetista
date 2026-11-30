@@ -25,6 +25,8 @@ const vp = (app.vp = new Viewport($('#viewport')));
 initFeatureDims(vp);
 vp.idleFilter = { faces: true };
 D.applyTheme(app.settings.theme);
+// assinatura de autoria na barra de status (fixa, em todas as telas)
+$('#statusbar').append(D.signature());
 vp.setStyle(app.settings.style);
 vp.setProjection(app.settings.projection);
 
@@ -183,7 +185,7 @@ function updateChrome() {
   const s = app.state;
   $('#docTitle').textContent = `${s.name}${s.tx ? ' — editando' : ''}`;
   $('#tabDoc').querySelector('.nm').textContent = s.name;
-  document.title = `Projetista — ${s.name}`;
+  document.title = `Tesseract CAD — ${s.name}`;
   const u = $('[data-cmd=undo]'), r = $('[data-cmd=redo]');
   if (app.sketching) { // no esboço os botões usam o histórico do próprio esboço
     if (u) { u.disabled = false; u.title = 'Desfazer o último traço do esboço (Ctrl+Z)'; }
@@ -214,17 +216,18 @@ async function showHome(on) {
   const card = (ic, title, desc, fn) => h('button', { class: 'card', onclick: fn }, h('span', { class: 'ico big', html: icon(ic) }), h('b', {}, title), h('span', { class: 'muted' }, desc));
   const recent = h('div', { class: 'recent' }, h('span', { class: 'muted' }, 'carregando…'));
   home.append(
-    h('div', { class: 'home-head' }, h('span', { class: 'ico logo', html: icon('app') }), h('div', {}, h('h1', {}, 'Projetista'), h('div', { class: 'muted' }, 'CAD paramétrico · kernel B-rep exato · GPU · MCP para o Claude'))),
+    h('div', { class: 'home-head' }, h('span', { class: 'ico logo', html: icon('app') }), h('div', {}, h('h1', {}, 'Tesseract CAD'), h('div', { class: 'muted' }, 'CAD paramétrico · kernel B-rep exato · GPU · MCP para o Claude'))),
     h('h3', {}, 'Novo'),
     h('div', { class: 'cards' },
       card('part', 'Peça (mm)', 'Documento de peça vazio', async () => { await D.newDocument(); showHome(false); }),
-      card('open', 'Abrir…', 'Projetos .projetista', () => D.openDocument()),
+      card('open', 'Abrir…', 'Projetos .tcad (e .projetista)', () => D.openDocument()),
       card('import', 'Abrir/Importar arquivo', 'STEP, IGES, FreeCAD, DXF, SVG, OpenSCAD, STL, 3MF…', async () => { showHome(false); runCommand('importAny'); }),
       card('claude', 'Conectar o Claude', 'Servidor MCP deste app', () => D.claudeDialog())),
     h('h3', {}, 'Exemplos'),
     h('div', { class: 'cards' }, ...EXAMPLES.map((ex) => card(ex.icon, ex.title, ex.desc, async () => { await rpc.rpc('load_document', { data: ex.data }); app.fitted = false; showHome(false); setTimeout(() => vp.fit([1, -1, 0.8]), 300); }))),
-    h('h3', {}, 'Recentes'), recent);
-  const files = (await rpc.rpc('list_files').catch(() => [])).filter((f) => /\.projetista(\.json)?$/.test(f.file)).slice(0, 12);
+    h('h3', {}, 'Recentes'), recent,
+    h('div', { class: 'home-sign' }, D.signature()));
+  const files = (await rpc.rpc('list_files').catch(() => [])).filter((f) => /\.(tcad|projetista)(\.json)?$/.test(f.file)).slice(0, 12);
   recent.innerHTML = '';
   if (!files.length) recent.append(h('span', { class: 'muted' }, 'Nenhum projeto salvo ainda.'));
   for (const f of files) recent.append(h('button', { class: 'recent-item', onclick: async () => { await rpc.rpc('open', { file: f.path }); app.docFile = f.path; app.fitted = false; showHome(false); } }, ico('part'), h('span', {}, f.file), h('span', { class: 'muted' }, new Date(f.modified).toLocaleDateString('pt-BR'))));
@@ -294,7 +297,7 @@ setTab('model');
 
 // ---------------------------------------------------------------- arrastar arquivos para a janela
 // STEP, IGES, FreeCAD, DXF, SVG, OpenSCAD, malhas… são importados no documento atual; um projeto
-// .projetista é aberto. No app desktop o arquivo é lido onde está (includes do OpenSCAD funcionam).
+// .tcad/.projetista é aberto. No app desktop o arquivo é lido onde está (includes do OpenSCAD funcionam).
 addEventListener('dragover', (e) => { if ([...(e.dataTransfer?.types || [])].includes('Files')) { e.preventDefault(); document.body.classList.add('dropping'); } });
 addEventListener('dragleave', (e) => { if (!e.relatedTarget) document.body.classList.remove('dropping'); });
 addEventListener('drop', async (e) => {

@@ -1,4 +1,4 @@
-# Documentação do Projetista
+# Documentação do Tesseract CAD
 
 | Documento | Para quem |
 |---|---|
@@ -12,3 +12,7 @@
 | [Histórico de versões](../CHANGELOG.md) | O que mudou em cada versão |
 
 Os documentos marcados como *(gerado)* saem do código com `npm run docs`. Não os edite à mão.
+
+## Autoria
+
+Tesseract CAD — desenvolvido por [Tesseract Studio / Emerson de Souza Gonçalves](https://portifolio-henna-omega.vercel.app/).

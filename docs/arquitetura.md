@@ -4,7 +4,7 @@
 
 ```mermaid
 flowchart LR
-  subgraph Desktop["Projetista.exe (Electron)"]
+  subgraph Desktop["TesseractCAD.exe (Electron)"]
     M["Processo principal<br/>electron/main.cjs<br/>GPU dedicada, diálogos nativos"]
     R["Janela (renderer)<br/>web/js — interface, three.js/WebGL"]
   end
@@ -61,7 +61,7 @@ flowchart LR
 
 ## Modelo de documento
 
-Um documento é JSON puro (`.projetista`):
+Um documento é JSON puro (`.tcad`; os `.projetista` da versão anterior abrem igual):
 
 ```json
 {
@@ -128,5 +128,5 @@ aresta (ou no centróide da face) e grava `near`.
 - `electron-builder` com `asar: false` (os arquivos `.wasm` e os workers são lidos do disco).
 - O electron-builder exclui pastas `examples/` de `node_modules`, por isso os addons do three.js usados pela
   interface estão em `web/vendor/addons/`.
-- O MCP do app instalado roda como `Projetista.exe resources/app/src/cli.js mcp` com
+- O MCP do app instalado roda como `TesseractCAD.exe resources/app/src/cli.js mcp` com
   `ELECTRON_RUN_AS_NODE=1`, ou seja, o Node embutido no Electron, sem precisar instalar o Node.

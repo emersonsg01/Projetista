@@ -21,7 +21,7 @@ const AUTO = (src) => `<!-- Gerado automaticamente por \`npm run docs\` a partir
 const esc = (s) => String(s ?? '').replace(/\|/g, '\\|').replace(/\n+/g, ' ');
 
 // ---------------------------------------------------------------- MCP: lido do servidor real
-const home = fs.mkdtempSync(path.join(os.tmpdir(), 'projetista-docs-'));
+const home = fs.mkdtempSync(path.join(os.tmpdir(), 'tesseract-docs-'));
 const client = new Client({ name: 'gerador-de-docs', version: pkg.version });
 await client.connect(new StdioClientTransport({
   command: process.execPath, args: [path.join(ROOT, 'src', 'cli.js'), 'mcp'],
@@ -49,7 +49,7 @@ function typeOf(s) {
 }
 
 let md = `${AUTO('src/mcp/server.js (lista obtida do servidor em execução)')}# Referência do servidor MCP\n\n`;
-md += `Servidor \`projetista\` versão ${pkg.version}. Transporte: stdio. ${tools.length} ferramentas, ${prompts.length} prompt(s), ${resources.length} recurso(s).\n\n`;
+md += `Servidor \`tesseract-cad\` versão ${pkg.version}. Transporte: stdio. ${tools.length} ferramentas, ${prompts.length} prompt(s), ${resources.length} recurso(s).\n\n`;
 md += 'Como configurar o Claude: veja [manual-do-usuario.md](manual-do-usuario.md#13-claude-e-o-servidor-mcp).\n\n';
 md += '## Índice\n\n' + tools.map((t) => `- [\`${t.name}\`](#${t.name})${t.annotations?.readOnlyHint ? ' · somente leitura' : ''}`).join('\n') + '\n\n';
 for (const t of tools) {
@@ -102,7 +102,7 @@ const deps = Object.entries(lock.packages || {})
   .sort((a, b) => a.name.localeCompare(b.name));
 const uniq = [...new Map(deps.map((d) => [`${d.name}@${d.version}`, d])).values()];
 let notice = `${AUTO('package-lock.json')}# Avisos de terceiros\n\n`;
-notice += 'O instalador do Projetista distribui o runtime do Electron e as dependências de produção abaixo. ';
+notice += 'O instalador do Tesseract CAD distribui o runtime do Electron e as dependências de produção abaixo. ';
 notice += 'Cada pacote mantém o seu arquivo de licença dentro de `resources/app/node_modules/<pacote>/` na instalação.\n\n';
 notice += '**OpenCascade** (via `replicad-opencascadejs`) é distribuído sob **LGPL 2.1**: o módulo WebAssembly é carregado dinamicamente e pode ser substituído por outra build compatível colocando-a em `resources/app/node_modules/replicad-opencascadejs/dist/`. O código-fonte do OpenCascade está em https://dev.opencascade.org e o da build em https://github.com/sgenoud/replicad.\n\n';
 notice += '**Electron** (MIT) inclui o Chromium e outros componentes; os avisos completos acompanham a instalação em `LICENSES.chromium.html`.\n\n';

@@ -12,7 +12,12 @@ const MAT = {
   line: (c) => new THREE.LineBasicMaterial({ color: c, depthTest: false }),
   dash: (c) => new THREE.LineDashedMaterial({ color: c, dashSize: 1, gapSize: 1, depthTest: false }),
 };
-const COLORS = { free: 0xe8590c, full: 0x1c4f9c, sel: 0x228be6, constr: 0x868e96, preview: 0x339af0, point: 0x1c4f9c, origin: 0xf59f00, erase: 0xe03131 };
+// paleta Dusty Blue Suede: sub-restrito em azul médio, totalmente restrito no tom do texto (muda com o tema)
+const PAL = {
+  light: { free: 0x2f6699, full: 0x1c2733, sel: 0x7a96b8, constr: 0x7a8da3, preview: 0x425c7a, point: 0x1c2733, origin: 0x425c7a, erase: 0xa8423d },
+  dark: { free: 0x8dbbe6, full: 0xeef2f6, sel: 0x9db4d1, constr: 0x6e819a, preview: 0xc9d6e5, point: 0xeef2f6, origin: 0x9db4d1, erase: 0xee9a94 },
+};
+const COLORS = new Proxy({}, { get: (_, k) => PAL[document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'][k] });
 const GLYPH = { horizontal: 'H', vertical: 'V', parallel: '∥', perpendicular: '⊥', equal: '=', fix: '🔒', tangent: 'T', concentric: '◎', coincident: '•', midpoint: 'M', symmetric: '⋈', pointOnLine: '⊸', pointOnCircle: '⊸' };
 const DIM_TYPES = new Set(['length', 'distance', 'distanceX', 'distanceY', 'radius', 'diameter', 'angle']);
 
@@ -163,8 +168,8 @@ class Session {
     const size = Math.max(200, box.getSize(new THREE.Vector3()).length() * 2);
     const step = Math.pow(10, Math.round(Math.log10(size / 40)));
     const n = Math.ceil(size / step);
-    const dark = app.settings.theme === 'dark';
-    const grid = new THREE.GridHelper(n * step, n, dark ? 0x56606e : 0x9aa5b5, dark ? 0x3a414c : 0xd5dbe3);
+    const dark = document.documentElement.dataset.theme === 'dark';
+    const grid = new THREE.GridHelper(n * step, n, dark ? 0x4a5d75 : 0x7a96b8, dark ? 0x2a384a : 0xc9d6e5);
     grid.rotation.x = Math.PI / 2;
     grid.material.transparent = true; grid.material.opacity = 0.7; grid.material.depthWrite = false;
     const holder = new THREE.Group();
@@ -237,7 +242,7 @@ class Session {
   setCursor(p, snapped) {
     if (!p) { this.cursorMark = null; return; }
     const g = new THREE.BufferGeometry().setFromPoints([this.W(p.u, p.v)]);
-    this.cursorMark = new THREE.Points(g, new THREE.PointsMaterial({ size: snapped ? 11 : 6, sizeAttenuation: false, color: snapped ? 0xf08c00 : 0x339af0, depthTest: false }));
+    this.cursorMark = new THREE.Points(g, new THREE.PointsMaterial({ size: snapped ? 11 : 6, sizeAttenuation: false, color: snapped ? 0x2f6699 : 0x7a96b8, depthTest: false }));
     this.cursorMark.renderOrder = 23;
   }
 

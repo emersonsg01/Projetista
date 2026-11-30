@@ -2,8 +2,8 @@
 // análise de tensão, módulo de elasticidade E (MPa), coeficiente de Poisson ν e tensão de
 // escoamento (MPa; para frágeis — concreto, vidro, MDF — a resistência à tração usada no projeto).
 export const MATERIALS = {
-  'PLA': { density: 1.24, color: '#4f8cff', pricePerKg: 120, kind: 'polímero (impressão 3D)', E: 3500, nu: 0.36, yield: 50 },
-  'PETG': { density: 1.27, color: '#3fbfa0', pricePerKg: 130, kind: 'polímero (impressão 3D)', E: 2100, nu: 0.38, yield: 50 },
+  'PLA': { density: 1.24, color: '#7A96B8', pricePerKg: 120, kind: 'polímero (impressão 3D)', E: 3500, nu: 0.36, yield: 50 },
+  'PETG': { density: 1.27, color: '#9DB4D1', pricePerKg: 130, kind: 'polímero (impressão 3D)', E: 2100, nu: 0.38, yield: 50 },
   'ABS': { density: 1.04, color: '#e0e0e0', pricePerKg: 110, kind: 'polímero (impressão 3D)', E: 2200, nu: 0.35, yield: 40 },
   'ASA': { density: 1.07, color: '#d8d8d8', pricePerKg: 150, kind: 'polímero (impressão 3D)', E: 2000, nu: 0.35, yield: 45 },
   'TPU': { density: 1.21, color: '#333333', pricePerKg: 180, kind: 'elastômero (impressão 3D)', E: 26, nu: 0.48, yield: 8 },
@@ -23,5 +23,6 @@ export const MATERIALS = {
 
 export const DEFAULT_MATERIAL = 'PLA';
 
-const PALETTE = ['#4f8cff', '#ff8a3d', '#3fbf6f', '#c45bff', '#ffcc33', '#ff5c7a', '#2ec4d6', '#9aa5b1'];
+// cores automáticas dos corpos: tons da paleta Dusty Blue Suede (Tesseract Studio)
+const PALETTE = ['#7A96B8', '#425C7A', '#A9BCD3', '#344A64', '#9DB4D1', '#6F8AAD', '#C9D6E5', '#2E4058'];
 export function paletteColor(i) { return PALETTE[i % PALETTE.length]; }

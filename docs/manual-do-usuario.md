@@ -1,4 +1,4 @@
-# Manual do usuário — Projetista 1.0
+# Manual do usuário — Tesseract CAD 1.4
 
 ## Sumário
 
@@ -23,25 +23,29 @@
 
 ## 1. Instalação e primeiro uso
 
-1. Execute `Projetista-Setup-1.0.0.exe`. O instalador é por usuário: não pede administrador e instala em
-   `%LOCALAPPDATA%\Programs\Projetista`. Você pode escolher outra pasta.
+1. Execute `Tesseract-CAD-Setup-1.4.0.exe`. O instalador é por usuário: não pede administrador e instala em
+   `%LOCALAPPDATA%\Programs\Tesseract CAD`. Você pode escolher outra pasta.
 2. O instalador não tem assinatura digital, então o Windows SmartScreen pode mostrar "O Windows protegeu o
    computador". Clique em **Mais informações → Executar assim mesmo**.
-3. Abra pelo atalho **Projetista** (Área de Trabalho ou Menu Iniciar). Arquivos `.projetista` abrem direto
+3. Abra pelo atalho **Tesseract CAD** (Área de Trabalho ou Menu Iniciar). Arquivos `.tcad` (e os `.projetista` da versão anterior) abrem direto
    no app com duplo clique.
 
 **Onde ficam os arquivos**
 
 | O quê | Onde |
 |---|---|
-| Projetos, exportações e desenhos | `Documentos\Projetista` |
-| Salvamento automático do documento aberto | `Documentos\Projetista\autosave.projetista.json` |
-| Arquivos importados pelo navegador | `Documentos\Projetista\importados` |
-| Registro do kernel (para diagnóstico) | `Documentos\Projetista\projetista.log` |
+| Projetos, exportações e desenhos | `Documentos\Tesseract CAD` |
+| Salvamento automático do documento aberto | `Documentos\Tesseract CAD\autosave.tcad` |
+| Arquivos importados pelo navegador | `Documentos\Tesseract CAD\importados` |
+| Registro do kernel (para diagnóstico) | `Documentos\Tesseract CAD\tesseract-cad.log` |
 
 O documento é salvo automaticamente a cada alteração. Ao reabrir o app, você continua de onde parou.
 
 ## 2. A tela
+
+**Aparência.** A interface usa a paleta Dusty Blue Suede (azul empoeirado). O tema segue o modo claro/escuro
+do Windows automaticamente; para fixar um deles, use **Gerenciar › Opções › Tema**.
+
 
 ```
 ┌ Barra de título: [◆] Novo Abrir Salvar Exportar │ ↶ ↷ │ ⟳ │ Material  Cor     Nome do documento   [Pesquisar comandos] ┐
@@ -369,7 +373,7 @@ Escolha **1º diedro (ABNT/ISO)** ou **3º diedro (ANSI)**. Use a roda do mouse 
 ## 11. Importar e exportar
 
 **Arquivo › Importar…** (Ctrl+I), o botão **Importar** da aba Gerenciar ou simplesmente **arrastar o arquivo
-para a janela**. **Abrir** (Ctrl+O) também aceita todos os formatos: um projeto `.projetista` é aberto, e os
+para a janela**. **Abrir** (Ctrl+O) também aceita todos os formatos: um projeto `.tcad` (ou `.projetista`, da versão anterior) é aberto, e os
 outros formatos são importados num documento novo (o arquivo original nunca é alterado).
 
 | Formato | Importar como | Exportar | Observações |
@@ -382,14 +386,14 @@ outros formatos são importados num documento novo (o arquivo original nunca é 
 | **SVG** | esboço editável | ✔ (desenho técnico) | Caminhos, retângulos, círculos, elipses e polígonos, com as transformações dos grupos. `width="…mm"` define a escala; sem unidade, 96 dpi |
 | **OpenSCAD** (.scad) | recurso paramétrico | — | Ver abaixo |
 | **STL**, **OBJ**, **3MF**, **PLY**, **OFF**, **GLB** | corpo (malha costurada) | STL, OBJ, 3MF, GLB | Até 60 mil triângulos; faces coplanares são unidas. GLB é convertido de metros/Y-para-cima para mm/Z-para-cima |
-| **.projetista** | documento | ✔ | Documento nativo (JSON com parâmetros, linha do tempo e versões) |
+| **.tcad** (e `.projetista`) | documento | ✔ (.tcad) | Documento nativo (JSON com parâmetros, linha do tempo e versões) |
 
 Formatos proprietários (.sldprt, .ipt, .f3d) não podem ser lidos diretamente: exporte-os como STEP no programa
 de origem.
 
 ### OpenSCAD
 
-O Projetista interpreta a linguagem do OpenSCAD e gera a peça com o **kernel B-rep exato**: cilindros, esferas e
+O Tesseract CAD interpreta a linguagem do OpenSCAD e gera a peça com o **kernel B-rep exato**: cilindros, esferas e
 furos saem perfeitos (não facetados), prontos para filetes, desenho técnico e STEP.
 
 - Suportado: variáveis, `module`, `function`, `for`, `if`, `let`, listas por compreensão, `include`/`use`,
@@ -411,7 +415,7 @@ O diálogo tem três passos:
    OBJ, GLB (web/AR) ou desenho SVG. Os botões pequenos da aba Exportar abrem o diálogo já no formato.
 2. **Conteúdo e precisão.** Todos os corpos ou só os escolhidos. Para malhas, a precisão: normal 0,02 mm,
    fina 0,005 mm ou ultra 0,001 mm de erro cordal. O STEP é sempre exato. Para o SVG, diedro e folha.
-3. **Destino.** Pasta (padrão `Documentos\Projetista\Exportações`, lembrada para a próxima vez), nome do
+3. **Destino.** Pasta (padrão `Documentos\Tesseract CAD\Exportações`, lembrada para a próxima vez), nome do
    arquivo e **Arquivo final**, que mostra o caminho completo antes de gravar.
 
 Detalhes que evitam erros:
@@ -443,13 +447,13 @@ Detalhes que evitam erros:
 
 ## 13. Claude e o servidor MCP
 
-O Projetista é um **servidor MCP** completo: o Claude modela, mede, analisa, renderiza imagens e exporta.
+O Tesseract CAD é um **servidor MCP** completo: o Claude modela, mede, analisa, renderiza imagens e exporta.
 
 **Configuração.** Use **Claude › Conectar o Claude** no app: ele mostra o comando e o JSON com os caminhos da
 sua instalação, com botões de copiar.
 
 - **Claude Desktop**: cole o JSON em `%APPDATA%\Claude\claude_desktop_config.json` e reinicie o Claude.
-- **Claude Code**: rode o comando `claude mcp add projetista …` mostrado no diálogo.
+- **Claude Code**: rode o comando `claude mcp add tesseract-cad …` mostrado no diálogo.
 
 **Como funciona.**
 
@@ -505,7 +509,7 @@ Referência completa das ferramentas: [referencia-mcp.md](referencia-mcp.md).
 | "Essa restrição sobre-restringe o esboço" | A restrição duplica outra existente. Remova a anterior ou use uma cota |
 | Esboço sem "perfil fechado" | Há pontas soltas. Feche o contorno clicando no ponto inicial ou use **Coincidente** |
 | A extrusão não aparece | O perfil precisa de contorno fechado. Confira o status do esboço ("N perfis fechados") |
-| A interface diz "Desconectado do kernel" | O processo do kernel encerrou (o app mostra o código de saída). Feche e reabra o Projetista e veja a causa em `Documentos\Projetista\projetista.log`. O documento está no salvamento automático |
+| A interface diz "Desconectado do kernel" | O processo do kernel encerrou (o app mostra o código de saída). Feche e reabra o Tesseract CAD e veja a causa em `Documentos\Tesseract CAD\tesseract-cad.log`. O documento está no salvamento automático |
 | Porta 7777 ocupada | Outro programa usa a porta. Feche-o, ou defina a variável `PROJETISTA_PORT` |
 | A GPU dedicada não é usada | Abra as ferramentas (F12), digite `chrome://gpu` na barra do DevTools, ou confira **Recursos do sistema**. Atualize o driver da placa |
 | A exportação mostra um erro em vermelho | Leia a causa no diálogo. "Arquivo aberto em outro programa": feche o arquivo no fatiador ou visualizador e exporte de novo. "Sem permissão": escolha outra pasta |
@@ -513,3 +517,8 @@ Referência completa das ferramentas: [referencia-mcp.md](referencia-mcp.md).
 | "precisa do FreeCAD instalado" ao importar IGES | Instale o FreeCAD (gratuito) ou exporte o arquivo como STEP no programa de origem |
 | Análise de tensão: "faces fixas não tocam a malha" | A face é menor que um voxel. Use a malha Fina ou escolha uma face maior |
 | O Claude não vê o app | Confira se o caminho no JSON de configuração é o da instalação e se `ELECTRON_RUN_AS_NODE` está definido como `"1"` |
+
+## Autoria
+
+Tesseract CAD — desenvolvido por [Tesseract Studio / Emerson de Souza Gonçalves](https://portifolio-henna-omega.vercel.app/). A versão, os créditos e o link
+ficam em **Gerenciar › Sobre** e em **Arquivo › Sobre o Tesseract CAD**; a assinatura também aparece na barra de status.

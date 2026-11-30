@@ -34,7 +34,7 @@ export function renderBrowser() {
     return row;
   };
 
-  node({ icon: 'part', label: `${s.name}.projetista`, cls: 'root', toggle: 'root', menu: () => [{ label: 'Renomear documento', icon: 'edit', action: async () => { const n = await ask({ title: 'Renomear', label: 'Nome', value: s.name }); if (n) rpc('rename_document', { name: n }); } }, { label: 'iPropriedades', icon: 'iprops', action: () => ipropsDialog() }] });
+  node({ icon: 'part', label: `${s.name}.tcad`, cls: 'root', toggle: 'root', menu: () => [{ label: 'Renomear documento', icon: 'edit', action: async () => { const n = await ask({ title: 'Renomear', label: 'Nome', value: s.name }); if (n) rpc('rename_document', { name: n }); } }, { label: 'iPropriedades', icon: 'iprops', action: () => ipropsDialog() }] });
   if (!open.has('root')) return;
   // corpos
   const bodies = s.summary.bodies;

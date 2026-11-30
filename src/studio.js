@@ -31,9 +31,11 @@ export class Studio {
     await initOCC({ threads: process.env.PROJETISTA_THREADS !== '0' });
     const s = new Studio();
     fs.mkdirSync(WORKSPACE, { recursive: true });
-    const auto = path.join(WORKSPACE, 'autosave.projetista.json');
-    if (fs.existsSync(auto)) {
-      try { s.doc.load(JSON.parse(fs.readFileSync(auto, 'utf8'))); } catch { s.doc.regenerate(); }
+    const auto = path.join(WORKSPACE, 'autosave.tcad');
+    const old = path.join(WORKSPACE, 'autosave.projetista.json'); // salvamento automático da versão Projetista
+    const from = fs.existsSync(auto) ? auto : fs.existsSync(old) ? old : null;
+    if (from) {
+      try { s.doc.load(JSON.parse(fs.readFileSync(from, 'utf8'))); } catch { s.doc.regenerate(); }
     } else s.doc.regenerate();
     s.doc.on('change', () => { clearTimeout(s._t); s._t = setTimeout(() => { try { s.doc.saveFile(auto); } catch { /* ignora */ } }, 400); });
     return s;
@@ -114,7 +116,7 @@ export class Studio {
       rename_document: ({ name }) => d.mutate('Renomear documento', () => { d.name = name; }, source),
       set_resolution: ({ segments }) => d.mutate('Resolução', () => { d.resolution = Math.max(8, Math.min(256, segments | 0)); }, source),
       set_default_material: ({ material }) => d.mutate('Material padrão', () => { if (!MATERIALS[material]) throw new Error('Material desconhecido'); d.defaultMaterial = material; }, source),
-      save: ({ file }) => ({ file: d.saveFile(resolveFile(file || `${slug(d.name)}.projetista.json`)) }),
+      save: ({ file }) => ({ file: d.saveFile(resolveFile(file || `${slug(d.name)}.tcad`)) }),
       open: ({ file }) => d.openFile(resolveFile(file)),
       import_file: ({ file, newDocument, plane }) => this.importFile(resolveFile(file), { newDocument, plane, source }),
       import_formats: () => ({ ...IMPORT_FORMATS, freecad: findFreeCAD() }),
@@ -262,7 +264,7 @@ export class Studio {
     const ext = path.extname(f).slice(1).toLowerCase();
     const file = path.basename(f);
     const base = file.replace(/\.[^.]+$/, '').replace(/[^\w\-À-ÿ ]+/g, '_').trim() || 'Importado';
-    if (ext === 'projetista' || ext === 'json') return { ...d.openFile(f), opened: true, kind: 'projeto' };
+    if (ext === 'tcad' || ext === 'projetista' || ext === 'json') return { ...d.openFile(f), opened: true, kind: 'projeto' };
     if (newDocument) d.mutate('Novo documento', () => d.load({ name: base }, { silent: true }), source);
     let body = base, i = 2;
     while (d.bodies.has(body)) body = `${base}_${i++}`;
@@ -352,7 +354,7 @@ const EXPORTERS = {
   obj: { label: 'OBJ (malha)', ext: ['obj'], write: toOBJ },
   glb: { label: 'GLB (glTF binário)', ext: ['glb'], write: toGLB },
 };
-const KNOWN_EXT = new Set(['step', 'stp', 'stl', '3mf', 'obj', 'glb', 'svg', 'projetista', 'json']);
+const KNOWN_EXT = new Set(['step', 'stp', 'stl', '3mf', 'obj', 'glb', 'svg', 'tcad', 'projetista', 'json']);
 function formatFromExt(file) {
   const e = path.extname(file).slice(1).toLowerCase();
   return Object.keys(EXPORTERS).find((k) => EXPORTERS[k].ext.includes(e)) || null;

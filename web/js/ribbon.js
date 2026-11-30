@@ -48,7 +48,7 @@ export const TABS = [
     { title: 'Versões', items: [big('saveVersion'), big('versions')] },
     { title: 'Automação', items: [big('macro')] },
     { title: 'Atualizar', items: [big('rebuild')] },
-    { title: 'Aplicativo', items: [big('options'), big('resources')] },
+    { title: 'Aplicativo', items: [big('options'), big('resources'), big('about')] },
   ] },
   { id: 'view', label: 'Vista', panels: [
     { title: 'Estilo visual', items: [col('shadedEdges', 'shaded', 'wire'), col('xray', 'zebra', 'curvature')] },
@@ -86,6 +86,7 @@ export const DESC = {
   mate: 'Encosta a face de um corpo na face de outro (montagem).',
   joint: 'Articulação: deixa um corpo girar (pino/furo), deslizar ou girar e deslizar em relação a outro corpo ou ao chão, com limites. Juntas rígidas fazem uma peça acompanhar outra.',
   motionStudy: 'Estudo de movimento: anima as articulações entre dois valores e verifica colisões entre as peças em cada posição.',
+  about: 'Versão, créditos e autoria: Tesseract Studio / Emerson de Souza Gonçalves.',
   clearStress: 'Remove o mapa de cores da análise de tensão e volta a peça ao normal.',
   stressStudy: 'Análise de tensão (elementos finitos): fixe faces, aplique forças ou pressão e veja tensão de von Mises, deslocamento e fator de segurança do material.',
   measure: 'Mede faces e distâncias exatas entre faces.',

@@ -2,7 +2,7 @@
 
 # Avisos de terceiros
 
-O instalador do Projetista distribui o runtime do Electron e as dependências de produção abaixo. Cada pacote mantém o seu arquivo de licença dentro de `resources/app/node_modules/<pacote>/` na instalação.
+O instalador do Tesseract CAD distribui o runtime do Electron e as dependências de produção abaixo. Cada pacote mantém o seu arquivo de licença dentro de `resources/app/node_modules/<pacote>/` na instalação.
 
 **OpenCascade** (via `replicad-opencascadejs`) é distribuído sob **LGPL 2.1**: o módulo WebAssembly é carregado dinamicamente e pode ser substituído por outra build compatível colocando-a em `resources/app/node_modules/replicad-opencascadejs/dist/`. O código-fonte do OpenCascade está em https://dev.opencascade.org e o da build em https://github.com/sgenoud/replicad.
 

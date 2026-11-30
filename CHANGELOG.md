@@ -1,5 +1,26 @@
 # Histórico de versões
 
+## 1.4.0 — 2026-11-30 · Tesseract CAD
+
+### Novo nome e identidade
+- **Projetista agora se chama Tesseract CAD.** Novo ícone (um tesseract, o hipercubo em projeção), nova tela de
+  abertura e instalador `Tesseract-CAD-Setup-1.4.0.exe` (instala em `%LOCALAPPDATA%\Programs\Tesseract CAD`).
+- Documentos novos usam a extensão **.tcad**; projetos `.projetista` continuam abrindo e ficam associados ao app.
+- Pasta de projetos: `Documentos\Tesseract CAD`. Na primeira execução a pasta `Documentos\Projetista` é copiada
+  para lá (a original fica intacta) e o salvamento automático antigo é recuperado.
+- Servidor MCP agora se chama `tesseract-cad` (configurações antigas com o nome `projetista` continuam funcionando).
+
+### Visual
+- Interface re-estilizada com a paleta **Dusty Blue Suede**: azul empoeirado monocromático, tema claro com
+  **escuro automático** (segue o Windows) ou fixo em Opções.
+- Área 3D, grade e cores do esboço (sub-restrito × totalmente restrito), destaques de seleção, cubo de navegação,
+  cores automáticas dos corpos e mapa de tensão (escala sequencial; vermelho só acima do escoamento) na paleta.
+
+### Autoria
+- Assinatura **Tesseract Studio / Emerson de Souza Gonçalves**, com link para o portfólio, na barra de status, na
+  tela inicial, no menu Arquivo, na nova tela **Sobre**, na tela de abertura, nos metadados dos arquivos 3MF,
+  no instalador e na documentação.
+
 ## 1.3.0 — 2026-11-26
 
 ### Abrir arquivos de outros programas

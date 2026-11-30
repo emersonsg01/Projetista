@@ -42,7 +42,7 @@ export class Viewport {
 
     this.scene = new THREE.Scene();
     this.scene.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.add(new THREE.HemisphereLight(0xeef3ff, 0x40403a, 0.75));
+    this.scene.add(new THREE.HemisphereLight(0xeef2f6, 0x3a4656, 0.75));
     this.sun = new THREE.DirectionalLight(0xffffff, 1.1);
     this.scene.add(this.sun);
     this.model = new THREE.Group();
@@ -94,13 +94,13 @@ export class Viewport {
   }
   setTheme(theme) {
     this.theme = theme;
-    const [top, bottom] = theme === 'dark' ? ['#3b424d', '#1b1e23'] : ['#b9c4d3', '#f4f6f9'];
+    const [top, bottom] = theme === 'dark' ? ['#243246', '#151D27'] : ['#C9D6E5', '#EEF2F6']; // paleta Dusty Blue Suede
     const cv = document.createElement('canvas'); cv.width = 2; cv.height = 256;
     const g = cv.getContext('2d'); const grad = g.createLinearGradient(0, 0, 0, 256);
     grad.addColorStop(0, top); grad.addColorStop(1, bottom); g.fillStyle = grad; g.fillRect(0, 0, 2, 256);
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
     this.scene.background = tex;
-    this.edgeColor = theme === 'dark' ? 0x0b0d10 : 0x1a1d22;
+    this.edgeColor = theme === 'dark' ? 0x0d131a : 0x1c2733;
     this.bodies?.forEach((b) => b.edges.material.color.set(this.edgeColor));
   }
   resize() {
@@ -164,7 +164,7 @@ export class Viewport {
       grp.add(label);
       return grp;
     };
-    this.planes = { XY: mk('XY', 0x2b78d4, [0, 0, 0]), XZ: mk('XZ', 0x2f9e44, [Math.PI / 2, 0, 0]), YZ: mk('YZ', 0xd9480f, [0, Math.PI / 2, 0]) };
+    this.planes = { XY: mk('XY', 0x425c7a, [0, 0, 0]), XZ: mk('XZ', 0x7a96b8, [Math.PI / 2, 0, 0]), YZ: mk('YZ', 0x2e4058, [0, Math.PI / 2, 0]) };
     Object.values(this.planes).forEach((p) => g.add(p));
     const axes = new THREE.AxesHelper(1); axes.userData.axes = true; g.add(axes);
     this.originAxes = axes;
@@ -219,7 +219,7 @@ export class Viewport {
       const grp = new THREE.Group(); grp.name = b.name;
       const mesh = new THREE.Mesh(g, this.material(b, clip));
       mesh.userData = { body: b.name };
-      const cap = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xc92a2a, side: THREE.BackSide, clippingPlanes: clip }));
+      const cap = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x425c7a, side: THREE.BackSide, clippingPlanes: clip }));
       cap.visible = !!this.sectionPlane; cap.userData.cap = true;
       const eg = new THREE.BufferGeometry();
       eg.setAttribute('position', new THREE.BufferAttribute(b64(b.edges, Float32Array), 3));
@@ -233,7 +233,7 @@ export class Viewport {
     }
     this.sketchLines = new THREE.Group();
     for (const line of m.sketches || []) {
-      const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(line.map((p) => new THREE.Vector3(...p))), new THREE.LineBasicMaterial({ color: 0xd9480f }));
+      const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(line.map((p) => new THREE.Vector3(...p))), new THREE.LineBasicMaterial({ color: 0x2f6699 }));
       this.sketchLines.add(l);
     }
     this.sketchLines.visible = opts.showSketches !== false;
@@ -460,12 +460,12 @@ export class Viewport {
   refreshHighlights() {
     this.overlay.clear();
     Object.values(this.planes).forEach((p) => { p.children[0].material.opacity = 0.12; });
-    for (const s of this.selection) { const o = this.highlightObject(s, 0x1f6fe0, 0.45); if (o) this.overlay.add(o); }
-    if (this.hover && !this.selection.some((s) => same(s, this.hover))) { const o = this.highlightObject(this.hover, 0x4dabf7, 0.3); if (o) this.overlay.add(o); }
+    for (const s of this.selection) { const o = this.highlightObject(s, 0x2f6699, 0.5); if (o) this.overlay.add(o); }
+    if (this.hover && !this.selection.some((s) => same(s, this.hover))) { const o = this.highlightObject(this.hover, 0x7a96b8, 0.35); if (o) this.overlay.add(o); }
     for (const m of this.markers || []) this.overlay.add(m);
   }
   setSelection(list) { this.selection = list; this.refreshHighlights(); }
-  setMarkers(points, color = 0xf08c00) {
+  setMarkers(points, color = 0x2f6699) {
     this.markers = points.map((p) => {
       const m = new THREE.Mesh(new THREE.SphereGeometry(this.worldPerPixel() * 4, 14, 10), new THREE.MeshBasicMaterial({ color, depthTest: false }));
       m.position.set(...p); m.renderOrder = 12; return m;
@@ -519,7 +519,7 @@ export class Viewport {
     const ctx = canvas.getContext('2d');
     const saved = [];
     const keep = (obj, key, val) => { saved.push([obj, key, obj[key]]); obj[key] = val; };
-    keep(this.scene, 'background', new THREE.Color(0xe9edf3));
+    keep(this.scene, 'background', new THREE.Color(0xeef2f6));
     keep(this.origin, 'visible', false); keep(this.overlay, 'visible', false); keep(this.sketchGroup, 'visible', false);
     if (this.sketchLines) keep(this.sketchLines, 'visible', !!o.showSketches);
     let clip = [];
@@ -530,9 +530,9 @@ export class Viewport {
       if (o.highlight && o.highlight !== b.meta.name) { mat.transparent = true; mat.opacity = 0.25; }
       keep(b.mesh, 'material', mat);
       keep(b.edges, 'visible', true);
-      keep(b.edges, 'material', new THREE.LineBasicMaterial({ color: 0x1a1d22, clippingPlanes: clip }));
+      keep(b.edges, 'material', new THREE.LineBasicMaterial({ color: 0x1c2733, clippingPlanes: clip }));
       keep(b.cap, 'visible', !!o.section);
-      keep(b.cap, 'material', new THREE.MeshBasicMaterial({ color: 0xc92a2a, side: THREE.BackSide, clippingPlanes: clip }));
+      keep(b.cap, 'material', new THREE.MeshBasicMaterial({ color: 0x425c7a, side: THREE.BackSide, clippingPlanes: clip }));
     });
     const box = this.modelBox();
     views.forEach((v, i) => {
@@ -547,7 +547,7 @@ export class Viewport {
       off.render(this.scene, cam);
       ctx.drawImage(off.domElement, (i % 2) * cw, Math.floor(i / 2) * ch);
     });
-    if (o.sheet) { ctx.strokeStyle = '#8a94a3'; ctx.beginPath(); ctx.moveTo(cw, 0); ctx.lineTo(cw, H); ctx.moveTo(0, ch); ctx.lineTo(W, ch); ctx.stroke(); }
+    if (o.sheet) { ctx.strokeStyle = '#7A8DA3'; ctx.beginPath(); ctx.moveTo(cw, 0); ctx.lineTo(cw, H); ctx.moveTo(0, ch); ctx.lineTo(W, ch); ctx.stroke(); }
     for (let i = saved.length - 1; i >= 0; i--) { const [obj, k, v] = saved[i]; obj[k] = v; }
     off.dispose();
     return { image: canvas.toDataURL('image/png').split(',')[1], width: W, height: H, views, gpu: this.gpuName };
@@ -570,10 +570,10 @@ class NavCube {
     this.mats = labels.map((t, i) => new THREE.MeshBasicMaterial({ map: this.faceTexture(t, i) }));
     this.cube = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), this.mats);
     this.cube.rotation.x = Math.PI / 2; // Y local → Z do mundo
-    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(this.cube.geometry), new THREE.LineBasicMaterial({ color: 0x5c6470 }));
+    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(this.cube.geometry), new THREE.LineBasicMaterial({ color: 0x4f5f73 }));
     this.cube.add(edges);
     this.scene.add(this.cube);
-    this.hl = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0x4dabf7, transparent: true, opacity: 0.45, depthTest: false }));
+    this.hl = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0x7a96b8, transparent: true, opacity: 0.5, depthTest: false }));
     this.hl.visible = false;
     this.scene.add(this.hl);
     this.canvas.addEventListener('pointermove', (e) => this.hover(e));
@@ -583,9 +583,9 @@ class NavCube {
   faceTexture(text, i) {
     const c = document.createElement('canvas'); c.width = c.height = 128;
     const g = c.getContext('2d');
-    const grad = g.createLinearGradient(0, 0, 0, 128); grad.addColorStop(0, '#fbfcfd'); grad.addColorStop(1, '#dfe4ea');
+    const grad = g.createLinearGradient(0, 0, 0, 128); grad.addColorStop(0, '#FFFFFF'); grad.addColorStop(1, '#DCE5EF');
     g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
-    g.fillStyle = '#3d4450'; g.font = `600 ${text.length > 7 ? 17 : 20}px "Segoe UI", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#2E4058'; g.font = `600 ${text.length > 7 ? 17 : 20}px "Segoe UI", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.save(); g.translate(64, 64);
     if (i === 2) g.rotate(Math.PI); // face superior legível com a frente embaixo
     g.fillText(text, 0, 0); g.restore();

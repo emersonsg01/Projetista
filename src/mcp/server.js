@@ -1,4 +1,4 @@
-// Servidor MCP do Projetista: dá ao Claude modelagem paramétrica, visão (renderização),
+// Servidor MCP do Tesseract CAD (Tesseract Studio / Emerson de Souza Gonçalves): dá ao Claude modelagem paramétrica, visão (renderização),
 // análise de engenharia, desenho técnico e exportação — sobre o MESMO documento que
 // aparece ao vivo na interface web (http://localhost:7777).
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -17,9 +17,9 @@ const fail = (e) => ({ isError: true, content: [{ type: 'text', text: `Erro: ${e
 
 export async function createMcpServer(studio, hubUrl) {
   const server = new McpServer(
-    { name: 'projetista', version: '0.1.0' },
+    { name: 'tesseract-cad', version: '1.4.0' },
     {
-      instructions: `Projetista é um CAD paramétrico (estilo Fusion 360 / SolidWorks / FreeCAD) controlado por você.
+      instructions: `Tesseract CAD é um CAD paramétrico (estilo Fusion 360 / SolidWorks / FreeCAD) controlado por você.
 Fluxo ideal: (1) feature_reference uma vez; (2) set_parameters; (3) add_features em lote; (4) render_view para VER o resultado;
 (5) analyze para validar; (6) export_model / technical_drawing. Unidades mm. Z para cima.
 ${hubUrl ? `O usuário acompanha tudo ao vivo em ${hubUrl}.` : ''}`,
@@ -156,7 +156,7 @@ ${hubUrl ? `O usuário acompanha tudo ao vivo em ${hubUrl}.` : ''}`,
     title: z.string().optional(), file: z.string().optional(),
   }, async (a) => text(await studio.run('drawing', a)));
 
-  tool('import_file', 'Importa um arquivo de outro programa no documento: STEP/IGES/BREP/FCStd (FreeCAD) viram corpos B-rep exatos (IGES usa o FreeCAD instalado); DXF/SVG viram esboços editáveis no plano XY; .scad (OpenSCAD) vira recurso paramétrico com as variáveis do script; STL/OBJ/3MF/PLY/OFF/GLB viram sólidos. Arquivo .projetista é aberto.', {
+  tool('import_file', 'Importa um arquivo de outro programa no documento: STEP/IGES/BREP/FCStd (FreeCAD) viram corpos B-rep exatos (IGES usa o FreeCAD instalado); DXF/SVG viram esboços editáveis no plano XY; .scad (OpenSCAD) vira recurso paramétrico com as variáveis do script; STL/OBJ/3MF/PLY/OFF/GLB viram sólidos. Arquivo .tcad (ou .projetista, da versão anterior) é aberto.', {
     file: z.string().describe('Caminho do arquivo (absoluto ou relativo à pasta de projetos)'),
     newDocument: z.boolean().optional().describe('Importa num documento novo'),
     plane: z.enum(['XY', 'XZ', 'YZ']).optional().describe('Plano do esboço para DXF/SVG'),
@@ -184,7 +184,7 @@ ${hubUrl ? `O usuário acompanha tudo ao vivo em ${hubUrl}.` : ''}`,
   tool('open_viewer', 'Retorna o endereço da interface web 3D ao vivo para o usuário abrir no navegador.', {}, async () =>
     text(hubUrl ? `Abra ${hubUrl} — a cena atualiza ao vivo a cada mudança, com árvore de features, parâmetros editáveis e feed das suas ações.` : 'A interface web não está ativa neste processo (porta ocupada por outra instância?).'), { readOnlyHint: true });
 
-  server.registerResource('referencia', 'projetista://referencia', { title: 'Referência de modelagem', mimeType: 'text/markdown' }, async (uri) => ({ contents: [{ uri: uri.href, text: REFERENCE }] }));
+  server.registerResource('referencia', 'tesseract-cad://referencia', { title: 'Referência de modelagem', mimeType: 'text/markdown' }, async (uri) => ({ contents: [{ uri: uri.href, text: REFERENCE }] }));
 
   server.registerPrompt('projetar-peca', {
     title: 'Projetar uma peça',
@@ -193,7 +193,7 @@ ${hubUrl ? `O usuário acompanha tudo ao vivo em ${hubUrl}.` : ''}`,
   }, ({ descricao }) => ({
     messages: [{
       role: 'user',
-      content: { type: 'text', text: `Projete no Projetista: ${descricao}\n\n1. Leia feature_reference.\n2. Liste requisitos e premissas (dimensões, material, processo de fabricação).\n3. Defina parâmetros nomeados.\n4. Modele com add_features em poucas chamadas.\n5. Use render_view (sheet:true) e corrija o que estiver errado.\n6. Rode analyze (mass, interference, print se for impresso).\n7. Salve uma versão e ofereça exportar STL/3MF e o desenho técnico.` },
+      content: { type: 'text', text: `Projete no Tesseract CAD: ${descricao}\n\n1. Leia feature_reference.\n2. Liste requisitos e premissas (dimensões, material, processo de fabricação).\n3. Defina parâmetros nomeados.\n4. Modele com add_features em poucas chamadas.\n5. Use render_view (sheet:true) e corrija o que estiver errado.\n6. Rode analyze (mass, interference, print se for impresso).\n7. Salve uma versão e ofereça exportar STL/3MF e o desenho técnico.` },
     }],
   }));
 
@@ -214,14 +214,14 @@ export async function main() {
     const rs = await RemoteStudio.connect(info.url);
     rs.ws.on('close', () => { if (target === rs) switching = startLocal(info.workspace).finally(() => { switching = null; }); });
     target = rs;
-    console.error(`[projetista] conectado ao app em ${info.url} (modo ponte)`);
+    console.error(`[tesseract-cad] conectado ao app em ${info.url} (modo ponte)`);
     return info.url;
   };
   const startLocal = async (appWorkspace) => {
     if (!local) local = await Studio.create();
     if (appWorkspace) {
       // o app fechou: retoma o documento que ele salvou automaticamente
-      try { local.doc.load(JSON.parse(fs.readFileSync(path.join(appWorkspace, 'autosave.projetista.json'), 'utf8'))); } catch { /* sem salvamento */ }
+      try { const f = ['autosave.tcad', 'autosave.projetista.json'].map((n) => path.join(appWorkspace, n)).find((x) => fs.existsSync(x)); local.doc.load(JSON.parse(fs.readFileSync(f, 'utf8'))); } catch { /* sem salvamento */ }
     }
     target = local;
     if (!process.env.PROJETISTA_NO_UI) {
@@ -229,13 +229,13 @@ export async function main() {
         quiet: false, owner: 'mcp',
         onHandover: () => {
           switching = (async () => {
-            console.error('[projetista] o app desktop assumiu o kernel; passando para modo ponte');
+            console.error('[tesseract-cad] o app desktop assumiu o kernel; passando para modo ponte');
             for (let i = 0; i < 200; i++) {
               const app = await findRunningApp();
               if (app?.owner === 'app') { await bridgeTo(app); return; }
               await sleep(150);
             }
-            console.error('[projetista] o app não respondeu; mantendo o kernel próprio');
+            console.error('[tesseract-cad] o app não respondeu; mantendo o kernel próprio');
             await startLocal();
           })().finally(() => { switching = null; });
         },
@@ -248,5 +248,5 @@ export async function main() {
   const url = running ? await bridgeTo(running) : await startLocal();
   const server = await createMcpServer(proxy, url);
   await server.connect(new StdioServerTransport());
-  console.error('[projetista] servidor MCP pronto (stdio)');
+  console.error('[tesseract-cad] servidor MCP pronto (stdio)');
 }

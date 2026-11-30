@@ -1,6 +1,6 @@
 <!-- Gerado automaticamente por `npm run docs` a partir de src/mcp/reference.js. Não edite à mão. -->
 
-# Projetista — referência de modelagem (kernel B-rep exato OpenCascade)
+# Tesseract CAD — referência de modelagem (kernel B-rep exato OpenCascade)
 
 Unidades: mm e graus. Z para cima. Geometria EXATA em dupla precisão (planos, cilindros, cones,
 toros, NURBS), tolerância 1e-7 mm. Todo valor aceita número OU expressão com parâmetros e unidades:
